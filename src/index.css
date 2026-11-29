@@ -657,8 +657,9 @@ body{overflow-wrap:break-word}
 /* Reduce la altura de las tarjetas de cliente según su información disponible. */
 .client-card{gap:14px;padding:17px}
 .client-card-head{gap:12px}
-.client-card-icon{flex-basis:46px;width:46px;height:46px;border-radius:10px}
-.client-identity h2{font-size:17px}
+.client-card-icon{flex-basis:38px;width:38px;height:38px;border-radius:9px}
+.client-card-icon svg{width:18px;height:18px}
+.client-identity h2{font-size:14px;line-height:1.3;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
 .client-identity p{margin-top:3px;font-size:12px}
 .client-status{padding:5px 7px;font-size:11px}
 .client-card-id{flex:initial;flex-direction:row;width:auto;min-height:0;margin:0;padding:0;border:0}
@@ -668,7 +669,7 @@ body{overflow-wrap:break-word}
 .client-action-button{min-height:40px;font-size:12px}
 @media(max-width:760px){
   .client-card{gap:14px;padding:15px}
-  .client-card-icon{flex-basis:44px;width:44px;height:44px}
+  .client-card-icon{flex-basis:38px;width:38px;height:38px}
   .client-card-id{flex:initial;flex-direction:row;width:auto;min-height:0;margin:0;padding:0;border:0}
   .client-card-actions{margin-top:auto;padding-top:12px}
   .client-action-button{min-height:46px;font-size:13px}
@@ -723,6 +724,18 @@ body{overflow-wrap:break-word}
 .client-request-origin button.is-selected{border-color:#4a5048;color:#f0f1ee;background:#252823}
 .client-request-add-grid{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:14px}
 .client-request-add-grid .game-field small,.client-request-phone small{color:#aeb3aa;font-size:12px;font-weight:400;line-height:1.4}
+.client-request-pass-types,.client-request-levels{min-width:0;margin:0;padding:0;border:0}
+.client-request-pass-types legend,.client-request-levels legend{margin-bottom:9px;color:#e0e3dd;font-size:14px;font-weight:600}
+.client-request-pass-types>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.client-request-pass-types>div>label,.client-request-level-grid>label{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;border:1px solid #343832;border-radius:8px;background:#141614;cursor:pointer;transition:border-color .16s ease,background .16s ease}
+.client-request-pass-types>div>label:hover,.client-request-level-grid>label:hover{border-color:#596057;background:#1b1e1a}
+.client-request-pass-types>div>label.is-selected,.client-request-level-grid>label.is-selected{border-color:#4e805b;background:#1c2b20}
+.client-request-pass-types input,.client-request-level-grid input{flex:0 0 17px;width:17px!important;height:17px;min-height:17px!important;margin:0;padding:0;accent-color:#75e29b}
+.client-request-pass-types label>span,.client-request-level-grid label>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.client-request-pass-types strong,.client-request-level-grid strong{color:#edf0ea;font-size:13px}
+.client-request-pass-types small,.client-request-level-grid small{color:#aeb3aa;font-size:12px;font-weight:400}
+.client-request-level-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.client-request-level-summary{display:block;margin-top:10px;color:#a8e9b8!important}
 .client-request-add{grid-column:auto;justify-self:stretch;min-height:46px}
 .client-request-phone{padding-top:16px;border-top:1px solid #30332e}
 .client-request-destinations{display:flex;flex-direction:column;gap:8px;padding-top:15px;border-top:1px solid #30332e}

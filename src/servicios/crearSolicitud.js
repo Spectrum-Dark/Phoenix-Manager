@@ -29,6 +29,8 @@ export async function crearSolicitud(usuario, solicitud) {
       NIO: destino.cordobas,
       USD: Number((destino.cordobas / 50).toFixed(2)),
       ...(destino.tipoCuenta ? { accountType: destino.tipoCuenta } : {}),
+      ...(destino.tipoRecarga ? { rechargeType: destino.tipoRecarga } : {}),
+      ...(destino.nivelesPase ? { passLevels: destino.nivelesPase } : {}),
       ...(destino.usuarioRoblox ? { username: destino.usuarioRoblox } : {}),
       ...(destino.contrasenaRoblox ? { password: destino.contrasenaRoblox } : {}),
       ...(destino.telefono ? { phone: destino.telefono } : {}),

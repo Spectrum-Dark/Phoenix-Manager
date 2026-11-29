@@ -4,6 +4,7 @@ import RotuloModulo from "../../componentes/aplicacion/RotuloModulo.jsx";
 import DialogoConfirmacion from "../../componentes/aplicacion/DialogoConfirmacion.jsx";
 import { JUEGOS, observarJuegos } from "../../servicios/juegos.js";
 import { crearSolicitud } from "../../servicios/crearSolicitud.js";
+import { NIVELES_PASE_FREE_FIRE, resumirPaseFreeFire } from "../../servicios/paseFreeFire.js";
 
 const PAGOS = [
   { nombre: "Lafise", cuenta: "137014355" },
@@ -30,6 +31,8 @@ export default function SolicitudCliente({ usuario }) {
   const [registroElegido, setRegistroElegido] = useState("");
   const [identificadorManual, setIdentificadorManual] = useState("");
   const [monto, setMonto] = useState("");
+  const [tipoFreeFire, setTipoFreeFire] = useState("diamantes");
+  const [nivelesPase, setNivelesPase] = useState([]);
   const [telefono, setTelefono] = useState("");
   const [metodoPago, setMetodoPago] = useState("");
   const [destinos, setDestinos] = useState([]);
@@ -92,6 +95,11 @@ export default function SolicitudCliente({ usuario }) {
   const incluyeSolicitudQr =
     juego === "Roblox" &&
     destinos.some((destino) => destino.tipoCuenta === "qr");
+  const resumenNivelesPase = resumirPaseFreeFire(nivelesPase);
+
+  const montoActual = juego === "Free Fire" && tipoFreeFire === "pase"
+    ? resumenNivelesPase.precioCordobas ? String(resumenNivelesPase.precioCordobas) : ""
+    : monto;
 
   // Cambiar el juego limpia datos temporales incompatibles con su formulario.
   function cambiarJuego(valor) {
@@ -105,6 +113,8 @@ export default function SolicitudCliente({ usuario }) {
     setRegistroElegido("");
     setIdentificadorManual("");
     setMonto("");
+    setTipoFreeFire("diamantes");
+    setNivelesPase([]);
     setError("");
     setAviso("");
   }
@@ -114,7 +124,7 @@ export default function SolicitudCliente({ usuario }) {
     evento.preventDefault();
     setError("");
     setAviso("");
-    const importe = Number(monto);
+    const importe = Number(montoActual);
     const esSolicitudQr = juego === "Roblox" && origen === "manual";
     const identificador = esSolicitudQr
       ? "Solicitud de QR"
@@ -142,6 +152,10 @@ export default function SolicitudCliente({ usuario }) {
       setError("Ingresa un monto en córdobas mayor que cero.");
       return;
     }
+    if (juego === "Free Fire" && tipoFreeFire === "pase" && !nivelesPase.length) {
+      setError("Selecciona al menos un nivel del pase.");
+      return;
+    }
     if (juego !== "Roblox" && !/^\d+$/.test(identificador)) {
       setError("El ID debe contener solo números.");
       return;
@@ -161,6 +175,10 @@ export default function SolicitudCliente({ usuario }) {
       {
         identificador,
         cordobas: Number(importe.toFixed(2)),
+        ...(juego === "Free Fire" ? {
+          tipoRecarga: tipoFreeFire,
+          ...(tipoFreeFire === "pase" ? { nivelesPase: [...nivelesPase] } : {}),
+        } : {}),
         tipoCuenta: esSolicitudQr
           ? "qr"
           : registroActual?.tipoDato === "cuenta"
@@ -178,6 +196,7 @@ export default function SolicitudCliente({ usuario }) {
     setRegistroElegido("");
     setIdentificadorManual("");
     setMonto("");
+    setNivelesPase([]);
   }
 
   // Envía los datos operativos y su backup después de confirmar el resumen.
@@ -373,16 +392,34 @@ export default function SolicitudCliente({ usuario }) {
                   inputMode="decimal"
                   min="1"
                   step="0.01"
-                  value={monto}
+                  value={montoActual}
                   onChange={(evento) => setMonto(evento.target.value)}
+                  readOnly={juego === "Free Fire" && tipoFreeFire === "pase"}
                   placeholder="Ej. 450"
                 />
                 <small>
-                  {monto && Number(monto) > 0
+                  {juego === "Free Fire" && tipoFreeFire === "pase"
+                    ? "Se calcula automáticamente según los niveles seleccionados."
+                    : monto && Number(monto) > 0
                     ? `Equivale a ${formatoUsd.format(Number((Number(monto) / 50).toFixed(2)))}`
                     : "Cambio: 1 USD = 50 córdobas"}
                 </small>
               </label>
+              {juego === "Free Fire" && <fieldset className="game-field client-request-pass-types">
+                <legend>Tipo de recarga</legend>
+                <div>
+                  <label className={tipoFreeFire === "diamantes" ? "is-selected" : ""}><input type="radio" name="tipo-freefire" value="diamantes" checked={tipoFreeFire === "diamantes"} onChange={() => { setTipoFreeFire("diamantes"); setNivelesPase([]); }} /> <span><strong>Diamantes</strong><small>Recarga de diamantes</small></span></label>
+                  <label className={tipoFreeFire === "pase" ? "is-selected" : ""}><input type="radio" name="tipo-freefire" value="pase" checked={tipoFreeFire === "pase"} onChange={() => setTipoFreeFire("pase")} /> <span><strong>Pase de nivel</strong><small>Elige los niveles que necesitas</small></span></label>
+                </div>
+              </fieldset>}
+              {juego === "Free Fire" && tipoFreeFire === "pase" && <fieldset className="game-field client-request-levels">
+                <legend>Selecciona los niveles</legend>
+                <div className="client-request-level-grid">{NIVELES_PASE_FREE_FIRE.map((item) => <label className={nivelesPase.includes(item.nivel) ? "is-selected" : ""} key={item.nivel}>
+                  <input type="checkbox" checked={nivelesPase.includes(item.nivel)} onChange={(evento) => setNivelesPase((actuales) => evento.target.checked ? [...actuales, item.nivel].sort((a, b) => a - b) : actuales.filter((nivel) => nivel !== item.nivel))} />
+                  <span><strong>Nivel {item.nivel}</strong><small>{item.diamantes} diamantes · {formatoNio.format(item.precioCordobas)}</small></span>
+                </label>)}</div>
+                {nivelesPase.length > 0 && <small className="client-request-level-summary">{nivelesPase.length} {nivelesPase.length === 1 ? "nivel" : "niveles"} · {resumenNivelesPase.diamantes} diamantes · Total {formatoNio.format(resumenNivelesPase.precioCordobas)}</small>}
+              </fieldset>}
               {juego === "Roblox" && origen === "manual" && (
                 <label className="game-field client-request-phone">
                   Teléfono para contactarte
@@ -426,6 +463,7 @@ export default function SolicitudCliente({ usuario }) {
                           Number((destino.cordobas / 50).toFixed(2)),
                         )}
                       </small>
+                      {destino.tipoRecarga === "pase" && <small>Pase · Niveles {destino.nivelesPase.join(", ")} · {resumirPaseFreeFire(destino.nivelesPase).diamantes} diamantes</small>}
                     </div>
                     <button
                       type="button"

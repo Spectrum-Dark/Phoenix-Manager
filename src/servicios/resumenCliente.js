@@ -1,5 +1,6 @@
 import { calcularDiamantes } from './diamantes.js'
 import { calcularRobux } from './robux.js'
+import { resumirPaseFreeFire } from './paseFreeFire.js'
 
 // Resume solo compras aprobadas y conserva separado lo enviado y lo recibido.
 export function resumirActividadCliente(solicitudes) {
@@ -17,7 +18,9 @@ export function resumirActividadCliente(solicitudes) {
     juego.invertido += Number(solicitud.montoCordobas) || 0
     solicitud.destinos.forEach((destino) => {
       const monto = Number(destino.montoCordobas) || 0
-      if (solicitud.juego === 'Free Fire') juego.diamantes += calcularDiamantes(monto).diamantes
+      if (solicitud.juego === 'Free Fire') juego.diamantes += destino.tipoRecarga === 'pase'
+        ? resumirPaseFreeFire(destino.nivelesPase).diamantes
+        : calcularDiamantes(monto).diamantes
       if (solicitud.juego === 'Roblox') juego.robux += calcularRobux(monto).robux
     })
   })

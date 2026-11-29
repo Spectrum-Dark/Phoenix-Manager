@@ -1,5 +1,6 @@
 import { calcularDiamantes } from './diamantes.js'
 import { calcularRobux } from './robux.js'
+import { resumirPaseFreeFire } from './paseFreeFire.js'
 
 // Precios observados en Pagostore Nicaragua con Scrapling el 29/11/2026.
 // Los montos son C$ de compra y se emparejan con los paquetes de diamantes de venta.
@@ -22,6 +23,10 @@ export function calcularCostoJuego(solicitud, tasaDolarCordoba) {
     const costosPorCantidad = new Map(PRECIOS_FREE_FIRE.map((item) => [item.diamantes, item.costoCordobas]))
     let costo = 0
     for (const destino of solicitud.destinos) {
+      if (destino.tipoRecarga === 'pase') {
+        costo += resumirPaseFreeFire(destino.nivelesPase).costoCordobas
+        continue
+      }
       const estimacion = calcularDiamantes(destino.montoCordobas)
       for (const paquete of estimacion.compras) {
         const costoPaquete = costosPorCantidad.get(paquete.diamantes)

@@ -26,6 +26,8 @@ function normalizarSolicitud({ id, usuarioClave, juegoClave, datos, ruta }) {
     idJugador: String(item.idPlayer ?? item.idJugador ?? item.username ?? item.usuario ?? '').trim(),
     montoCordobas: Number(item.NIO ?? item.nio ?? item.montoCordobas) || 0,
     montoDolares: Number(item.USD ?? item.usd ?? item.montoDolares) || 0,
+    tipoRecarga: item.rechargeType ?? item.tipoRecarga ?? '',
+    nivelesPase: Array.isArray(item.passLevels ?? item.nivelesPase) ? (item.passLevels ?? item.nivelesPase).map(Number) : [],
   }))
   // Admite solicitudes antiguas que guardaban el ID en un solo campo de texto.
   const idsAnteriores = String(datos?.idJugador ?? '').split(',').map((valor) => valor.trim()).filter(Boolean)
