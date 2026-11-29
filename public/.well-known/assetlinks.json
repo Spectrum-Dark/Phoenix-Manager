@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "phoenix_manager.twa",
+        "sha256_cert_fingerprints": ["6A:47:56:72:B2:38:BD:BC:DF:75:91:06:C2:75:66:1E:88:27:BD:C5:6F:4E:82:6D:C0:5F:60:18:3B:40:F6:22"]
+      }
+    }]
