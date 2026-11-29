@@ -86,17 +86,24 @@ export default function DashboardCliente({ usuario }) {
 
     <section className="panel-card finance-sales-panel client-dashboard-recent" aria-labelledby="client-dashboard-recent-title">
       <header className="finance-sales-heading"><div><h2 id="client-dashboard-recent-title">Actividad de solicitudes</h2><p>Consulta su estado y el monto de cada recarga.</p></div><Link to="/app/movimientos">Ver movimientos <ArrowUpRight size={15} /></Link></header>
-      {cargando ? <p className="client-loading" role="status">Cargando tu actividad…</p> : resumen.recientes.length ? <div className="client-dashboard-recent-list">
+      {cargando ? <p className="client-loading" role="status">Cargando tu actividad…</p> : resumen.recientes.length ? <div className="client-dashboard-activity-table-wrap" role="region" aria-label="Actividad reciente de solicitudes" tabIndex="0"><table className="client-dashboard-activity-table">
+        <caption className="sr-only">Actividad reciente de solicitudes</caption>
+        <thead><tr><th scope="col">Juego</th><th scope="col">Fecha</th><th scope="col">Destinos</th><th scope="col">Estado</th><th scope="col" className="client-dashboard-activity-amount-heading">Monto</th></tr></thead>
+        <tbody>
         {actividadPagina.map((solicitud) => {
           const estado = solicitud.estado === 'Confirmada' ? 'Aprobada' : solicitud.estado === 'Rechazada' ? 'Rechazada' : 'En espera'
           const fecha = solicitud.creadaEn ? new Date(solicitud.creadaEn).toLocaleDateString('es-NI', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Fecha sin dato'
-          return <article key={`${solicitud.clienteUsuario}-${solicitud.id}`}>
-            <span className="client-dashboard-recent-icon"><History size={18} /></span>
-            <div><strong>{solicitud.juego}</strong><small>{fecha} · {solicitud.destinos.length} {solicitud.destinos.length === 1 ? 'dato' : 'datos'}</small><span className={`client-dashboard-status ${solicitud.estado === 'Confirmada' ? 'is-approved' : solicitud.estado === 'Rechazada' ? 'is-rejected' : ''}`}><i />{estado}</span></div>
-            <strong className="client-dashboard-recent-amount">{formatoCordobas.format(solicitud.montoCordobas)}</strong>
-          </article>
+          const cantidadDatos = solicitud.destinos.length
+          return <tr key={`${solicitud.clienteUsuario}-${solicitud.id}`}>
+            <th scope="row" data-label="Juego"><span className="client-dashboard-activity-game"><span className="client-dashboard-recent-icon"><History size={17} /></span><strong>{solicitud.juego}</strong></span></th>
+            <td data-label="Fecha">{fecha}</td>
+            <td data-label="Destinos">{cantidadDatos} {cantidadDatos === 1 ? 'destino' : 'destinos'}</td>
+            <td data-label="Estado"><span className={`client-dashboard-status ${solicitud.estado === 'Confirmada' ? 'is-approved' : solicitud.estado === 'Rechazada' ? 'is-rejected' : 'is-pending'}`}><i />{estado}</span></td>
+            <td data-label="Monto" className="client-dashboard-activity-amount">{formatoCordobas.format(solicitud.montoCordobas)}</td>
+          </tr>
         })}
-      </div> : <div className="finance-empty"><History size={24} /><strong>{error ? 'No pudimos cargar tu historial' : 'Aún no tienes solicitudes'}</strong><p>Tus recargas y su estado aparecerán aquí.</p></div>}
+        </tbody>
+      </table></div> : <div className="finance-empty"><History size={24} /><strong>{error ? 'No pudimos cargar tu historial' : 'Aún no tienes solicitudes'}</strong><p>Tus recargas y su estado aparecerán aquí.</p></div>}
     </section>
     {!cargando && resumen.recientes.length > 0 && <ControlesPaginacion pagina={paginaActual} totalPaginas={paginasActividad} inicio={inicioActividad} fin={finActividad} total={resumen.recientes.length} entidad="solicitudes" alCambiar={setPaginaActividad} />}
   </section>

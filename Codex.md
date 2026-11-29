@@ -49,7 +49,7 @@ Solo existen los roles `admin` y `client`. El registro público asigna siempre `
 - **Clientes:** solo admin; lista únicamente perfiles `client`, con filtros, paginación de diez, activación/desactivación y eliminación.
 - **Juegos:** cada usuario administra sus propios IDs de Free Fire y Blood Strike y sus cuentas de Roblox.
 - **Solicitudes:** el cliente puede enviar una solicitud con varios destinos/jugadores, monto en córdobas y método de pago. El administrador puede revisar los detalles y aprobar, rechazar o dejar en espera.
-- **Movimientos:** admin ve solicitudes confirmadas o rechazadas; client consulta solo las solicitudes propias confirmadas o rechazadas. La vista pagina de diez en diez. El registro continúa en el nodo de solicitudes y se filtra por estado; no se borra ni se mueve físicamente.
+- **Movimientos:** admin ve solicitudes confirmadas o rechazadas; client consulta sus solicitudes en espera, confirmadas y rechazadas, con filtro por estado y detalle de cada solicitud. En el detalle de client se ocultan estimaciones de diamantes/Robux, paquetes, costos, ganancias y equivalencias en dólares; se conserva el monto en córdobas y el contenido del pase. La vista pagina de diez en diez. El registro continúa en el nodo de solicitudes y se filtra por estado; no se borra ni se mueve físicamente.
 - **Mi perfil:** se abre desde el bloque de identidad al pie de la barra lateral. Muestra los datos propios y permite cambiar la contraseña verificando la anterior. El nombre y usuario son de solo lectura por ahora.
 - Las acciones destructivas o de cambio de estado deben conservar su diálogo de confirmación.
 

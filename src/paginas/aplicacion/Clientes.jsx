@@ -108,8 +108,8 @@ export default function Clientes() {
         const iniciales = (cliente.nombre || cliente.usuario || 'CL').split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase()
         return <article className="client-card" key={cliente.userId || cliente.usuario}>
           <div className="client-card-head">
-            <span className={`client-card-icon ${inactivo ? 'client-card-icon-inactive' : 'tono-icono-azul'}`}><UsersRound size={21} /></span>
-            <div className="client-identity"><h2>{cliente.nombre || 'Sin nombre'}</h2><p>@{cliente.usuario} · {iniciales}</p></div>
+          <span className={`client-card-icon ${inactivo ? 'client-card-icon-inactive' : 'tono-icono-azul'}`} aria-hidden="true">{iniciales}</span>
+          <div className="client-identity"><h2>{cliente.nombre || 'Sin nombre'}</h2><p>@{cliente.usuario}</p></div>
             <span className={`client-status ${inactivo ? 'is-inactive' : 'is-active'}`}><i />{inactivo ? 'Inactivo' : 'Activo'}</span>
           </div>
           <div className="client-card-id"><span>ID de cuenta</span><strong>{cliente.userId || '—'}</strong></div>

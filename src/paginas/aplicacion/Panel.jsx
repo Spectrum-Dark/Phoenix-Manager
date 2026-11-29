@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ChartNoAxesCombined, ClipboardList, History, Settings2, Sparkles } from 'lucide-react'
 import { useAuth } from '../../contexto/useAuth.js'
-import BarraLateral from '../../componentes/aplicacion/BarraLateral.jsx'
+import NavegacionInferior from '../../componentes/aplicacion/NavegacionInferior.jsx'
 import CabeceraMovil from '../../componentes/aplicacion/CabeceraMovil.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
 import DialogoConfirmacion from '../../componentes/aplicacion/DialogoConfirmacion.jsx'
@@ -24,10 +24,10 @@ function VistaEnPreparacion({ titulo }) {
 
 // Contenedor autenticado: provee barra lateral, cabecera y rutas independientes.
 export default function Panel() {
-  const { usuario, salir } = useAuth(); const navegar = useNavigate(); const [menuAbierto, setMenuAbierto] = useState(false); const [confirmacionSalir, setConfirmacionSalir] = useState(null)
+  const { usuario, salir } = useAuth(); const navegar = useNavigate(); const [confirmacionSalir, setConfirmacionSalir] = useState(null)
   const ubicacion = useLocation()
   function cerrarSesion() { salir(); navegar('/login', { replace: true }) }
   function pedirCierreSesion() { setConfirmacionSalir({ titulo: '¿Cerrar sesión?', descripcion: 'Saldrás de Phoenix Manager en este dispositivo.', textoConfirmar: 'Cerrar sesión', tono: 'warning', confirmar: cerrarSesion }) }
   const titulos = { '/app': 'Dashboard', '/app/clientes': 'Clientes', '/app/juegos': 'Juegos', '/app/solicitudes': 'Solicitudes', '/app/movimientos': 'Movimientos', '/app/perfil': 'Mi perfil', '/app/configuracion': 'Configuración' }
-  return <div className="app-shell"><BarraLateral usuario={usuario} salir={pedirCierreSesion} abierta={menuAbierto} cerrar={() => setMenuAbierto(false)} /><div className="app-main"><CabeceraMovil titulo={titulos[ubicacion.pathname] || 'Dashboard'} menuAbierto={menuAbierto} alAbrirMenu={() => setMenuAbierto(true)} /><main className="dashboard-content"><Routes><Route index element={usuario.rol === 'admin' ? <Dashboard /> : <DashboardCliente usuario={usuario} />} /><Route path="solicitudes" element={usuario.rol === 'admin' ? <Solicitudes usuario={usuario} /> : <SolicitudCliente usuario={usuario} />} /><Route path="clientes" element={usuario.rol === 'admin' ? <Clientes /> : <Navigate to="/app" replace />} /><Route path="juegos" element={<Juegos usuario={usuario} />} /><Route path="movimientos" element={<Movimientos usuario={usuario} />} /><Route path="perfil" element={<Perfil usuario={usuario} />} /><Route path="configuracion" element={<VistaEnPreparacion titulo="Configuración" />} /></Routes></main></div><DialogoConfirmacion confirmacion={confirmacionSalir} alCerrar={() => setConfirmacionSalir(null)} /></div>
+  return <div className="app-shell"><NavegacionInferior usuario={usuario} /><div className="app-main"><CabeceraMovil titulo={titulos[ubicacion.pathname] || 'Dashboard'} usuario={usuario} alCerrarSesion={pedirCierreSesion} /><main className="dashboard-content"><Routes><Route index element={usuario.rol === 'admin' ? <Dashboard /> : <DashboardCliente usuario={usuario} />} /><Route path="solicitudes" element={usuario.rol === 'admin' ? <Solicitudes usuario={usuario} /> : <SolicitudCliente usuario={usuario} />} /><Route path="clientes" element={usuario.rol === 'admin' ? <Clientes /> : <Navigate to="/app" replace />} /><Route path="juegos" element={<Juegos usuario={usuario} />} /><Route path="movimientos" element={<Movimientos usuario={usuario} />} /><Route path="perfil" element={<Perfil usuario={usuario} />} /><Route path="configuracion" element={<VistaEnPreparacion titulo="Configuración" />} /></Routes></main></div><DialogoConfirmacion confirmacion={confirmacionSalir} alCerrar={() => setConfirmacionSalir(null)} /></div>
 }
