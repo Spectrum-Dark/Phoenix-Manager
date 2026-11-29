@@ -23,4 +23,4 @@ La aplicación usa Realtime Database con las credenciales de `.env.local`. El ac
 
 La configuración `.env.local` está excluida del control de versiones. Si se reemplaza, debe incluir las variables `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID` y `VITE_FIREBASE_APP_ID`; reinicia Vite después de cambiarla.
 
-Para conocer las vistas implementadas, rutas de datos, reglas de negocio y trabajo pendiente, consulta [`CONTEXTO-PROYECTO.md`](./CONTEXTO-PROYECTO.md).
+Para conocer las vistas implementadas, rutas de datos, reglas de negocio y trabajo pendiente, consulta [`CONTEXTO-PROYECTO.md`](./Codex.md).
