@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { SesionContexto } from './sesion.js'
 import { limpiarCacheAplicacion } from '../servicios/cacheLocal.js'
+import { observarEstadoCuenta } from '../servicios/estadoCuenta.js'
 
 const CLAVE_SESION = 'phoenix-manager-session'
 
@@ -19,6 +20,26 @@ function leerSesion() {
 // Conserva el perfil autenticado en este navegador para proteger las rutas privadas.
 export function ProveedorSesion({ children }) {
   const [usuario, setUsuario] = useState(leerSesion)
+  useEffect(() => {
+    if (!usuario || usuario.rol !== 'client') return undefined
+    let activo = true
+    let detener = () => {}
+    const cerrarSesion = () => {
+      if (!activo) return
+      limpiarCacheAplicacion()
+      localStorage.removeItem(CLAVE_SESION)
+      setUsuario(null)
+    }
+    try {
+      detener = observarEstadoCuenta(usuario.usuario, (estaActivo) => {
+        if (!estaActivo) cerrarSesion()
+      }, () => {})
+    } catch {
+      // Un fallo momentáneo de red no termina la sesión; Firebase reintentará la escucha.
+    }
+    return () => { activo = false; detener() }
+  }, [usuario])
+
   const valor = useMemo(() => ({
     usuario,
     entrar(perfil) { localStorage.setItem(CLAVE_SESION, JSON.stringify(perfil)); setUsuario(perfil) },

@@ -1,6 +1,7 @@
-import { onValue, ref, update } from 'firebase/database'
+import { onValue, push, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
-import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
+import { crearClaveCache, invalidarCache, observarArregloConCache } from './cacheLocal.js'
+import { obtenerSolicitudesDeCliente } from './solicitudes.js'
 
 // Mantiene compatibles las claves de usuario usadas en Realtime Database.
 function crearClaveUsuario(usuario) {
@@ -36,12 +37,52 @@ export function actualizarEstadoCliente(usuario, estado) {
   })
 }
 
-// Elimina perfil y credencial, conservando el historial de solicitudes asociado.
-export function eliminarCliente(usuario) {
+// Anonimiza ventas aprobadas y elimina el resto de datos operativos del cliente.
+function crearRegistroFinancieroAnonimo(solicitud) {
+  return {
+    clientId: '',
+    deletedClient: true,
+    name: 'Cliente eliminado',
+    user: '',
+    status: 'Confirmada',
+    createAt: solicitud.creadaEn,
+    confirmedAt: solicitud.confirmadaEn || solicitud.creadaEn,
+    game: solicitud.juego,
+    ids: solicitud.destinos.map((destino) => ({
+      NIO: destino.montoCordobas,
+      USD: destino.montoDolares,
+      ...(destino.tipoRecarga ? { rechargeType: destino.tipoRecarga } : {}),
+      ...(destino.nivelesPase?.length ? { passLevels: destino.nivelesPase } : {}),
+    })),
+    nio: solicitud.montoCordobas,
+    usd: solicitud.montoDolares,
+  }
+}
+
+// Elimina perfil, credenciales, juegos y solicitudes; conserva solo las ventas aprobadas anonimizadas.
+export async function eliminarCliente(usuario) {
   const base = requerirBaseDatos()
   const clave = crearClaveUsuario(usuario)
-  return update(ref(base), {
+  const solicitudes = await obtenerSolicitudesDeCliente(usuario)
+  const cambios = {
     [`Auth/register/users/${clave}`]: null,
     [`Auth/login/${clave}`]: null,
+    [`App/Users/${clave}`]: null,
+    [`Service/Users/${clave}`]: null,
+    [`App/Service/Users/${clave}`]: null,
+    [`App/Backup/Users/${clave}`]: null,
+  }
+  solicitudes.forEach((solicitud) => {
+    solicitud.origenes.forEach((ruta) => {
+      if (['Service/Users/', 'App/Service/Users/', 'App/Backup/Users/'].some((prefijo) => ruta.startsWith(`${prefijo}${clave}/`))) return
+      cambios[ruta] = null
+    })
+    if (solicitud.estado !== 'Confirmada') return
+    const rutaArchivo = `Recargas/${push(ref(base, 'Recargas')).key}`
+    cambios[rutaArchivo] = crearRegistroFinancieroAnonimo(solicitud)
   })
+  await update(ref(base), cambios)
+  invalidarCache(crearClaveCache('clientes', 'admin'))
+  invalidarCache(crearClaveCache('solicitudes', 'admin'))
+  invalidarCache(crearClaveCache('solicitudes-activos', 'admin'))
 }

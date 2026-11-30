@@ -14,7 +14,7 @@ import DialogoConfirmacion from "../../componentes/aplicacion/DialogoConfirmacio
 import RotuloModulo from "../../componentes/aplicacion/RotuloModulo.jsx";
 import {
   actualizarEstadoSolicitud,
-  observarSolicitudes,
+  observarSolicitudesClientesActivos,
 } from "../../servicios/solicitudes.js";
 
 const TAMANO_PAGINA = 10;
@@ -45,7 +45,7 @@ export default function Solicitudes({ usuario }) {
     let activa = true;
     let detener = () => {};
     try {
-      detener = observarSolicitudes(
+      detener = observarSolicitudesClientesActivos(
         (lista) => {
           if (!activa) return;
           setSolicitudes(lista);

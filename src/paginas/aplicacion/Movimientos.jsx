@@ -3,7 +3,7 @@ import { BadgeCheck, CircleX, History, Search } from 'lucide-react'
 import ControlesPaginacion from '../../componentes/aplicacion/ControlesPaginacion.jsx'
 import DialogoSolicitud from '../../componentes/aplicacion/DialogoSolicitud.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
-import { observarSolicitudes, observarSolicitudesCliente } from '../../servicios/solicitudes.js'
+import { observarSolicitudesClientesActivos, observarSolicitudesCliente } from '../../servicios/solicitudes.js'
 
 const TAMANO_PAGINA = 10
 const ESTADOS_MOVIMIENTO_CLIENTE = ['Todos', 'En espera', 'Confirmada', 'Rechazada']
@@ -29,7 +29,7 @@ export default function Movimientos({ usuario }) {
     let detener = () => {}
     try {
       const observar = usuario.rol === 'admin'
-        ? observarSolicitudes
+        ? observarSolicitudesClientesActivos
         : (alCambiar, alFallar) => observarSolicitudesCliente(usuario.usuario, alCambiar, alFallar)
       detener = observar((lista) => {
         if (!activa) return

@@ -50,6 +50,15 @@ export function leerArregloCache(clave) {
   return leerArreglo(clave)
 }
 
+// Invalida una copia local cuando una operación elimina o cambia sus datos de origen.
+export function invalidarCache(clave) {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.removeItem(clave)
+  } catch {
+    // El dato remoto sigue siendo la fuente de verdad si el navegador bloquea localStorage.
+  }
+}
+
 export function leerValorCache(clave) {
   return leerRegistroCache(clave)?.datos ?? null
 }
@@ -88,9 +97,9 @@ function guardarArreglo(clave, datos) {
 }
 
 // Entrega el último arreglo guardado de inmediato y después retransmite datos vivos de Firebase.
-export function observarArregloConCache({ clave, observar, alCambiar, alFallar, alLeerCache = (datos) => datos }) {
+export function observarArregloConCache({ clave, observar, alCambiar, alFallar, alLeerCache = (datos) => datos, usarCacheInicial = true }) {
   const cache = leerArreglo(clave)
-  if (cache) alCambiar(alLeerCache(cache), { desdeCache: true })
+  if (cache && usarCacheInicial) alCambiar(alLeerCache(cache), { desdeCache: true })
   return observar((datos) => {
     guardarArreglo(clave, datos)
     alCambiar(datos, { desdeCache: false })

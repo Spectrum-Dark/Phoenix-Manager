@@ -116,7 +116,7 @@ export default function Clientes() {
           <footer className="client-card-actions">
             <button className="client-action-button" type="button" aria-label={inactivo ? `Activar cuenta de ${cliente.nombre || cliente.usuario}` : `Desactivar cuenta de ${cliente.nombre || cliente.usuario}`} title={inactivo ? 'Activar cuenta' : 'Desactivar cuenta'} onClick={() => setConfirmacionEstado({
               titulo: inactivo ? '¿Activar esta cuenta?' : '¿Desactivar esta cuenta?',
-              descripcion: inactivo ? `@${cliente.usuario} podrá volver a iniciar sesión y usar el sistema.` : `@${cliente.usuario} perderá temporalmente el acceso. Sus datos y solicitudes se conservarán.`,
+              descripcion: inactivo ? `@${cliente.usuario} podrá volver a iniciar sesión y sus solicitudes volverán a aparecer.` : `@${cliente.usuario} perderá temporalmente el acceso y sus solicitudes se ocultarán hasta que reactives la cuenta.`,
               textoConfirmar: inactivo ? 'Activar cuenta' : 'Desactivar cuenta',
               tono: inactivo ? 'success' : 'warning',
               confirmar: () => cambiarEstado(cliente),

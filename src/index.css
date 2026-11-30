@@ -1270,9 +1270,9 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   .finance-dashboard{gap:17px}
   .finance-dashboard-heading{gap:14px}
   .finance-date{min-width:0;width:100%;padding:11px 13px}
-  .finance-rate{align-items:flex-start;gap:8px 10px;padding:12px 13px}
-  .finance-rate strong{margin-left:auto;font-size:13px}
-  .finance-rate-updated{flex-basis:100%;padding-left:17px}
+  .finance-rate{align-items:center;gap:8px 10px;padding:12px 13px}
+  .finance-rate strong{margin-left:0;font-size:13px;justify-self:start}
+  .finance-rate-updated{flex-basis:auto;padding-left:0}
   .finance-metric-grid .metric-card{min-height:126px;padding:15px}
   .finance-metric-grid .metric-value{font-size:21px}
   .finance-sales-heading{min-height:0;padding:16px}

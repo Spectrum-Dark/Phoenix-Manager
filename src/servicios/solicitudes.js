@@ -1,4 +1,4 @@
-import { onValue, ref, update } from 'firebase/database'
+import { get, onValue, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
 import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
@@ -9,6 +9,10 @@ export const CORDOBAS_POR_DOLAR = 50
 // Convierte una clave Firebase de usuario al texto visible si no hay alias guardado.
 function decodificarUsuario(clave) {
   try { return decodeURIComponent(clave.replaceAll('%2E', '.')) } catch { return clave }
+}
+
+function crearClaveUsuario(usuario) {
+  return encodeURIComponent(String(usuario || '').trim().toLowerCase()).replaceAll('.', '%2E')
 }
 
 // Normaliza nombres de carpetas de juego como FreeFire para mostrarlos en español.
@@ -53,6 +57,7 @@ function normalizarSolicitud({ id, usuarioClave, juegoClave, datos, ruta }) {
     montoDolares: Number(datos?.usd ?? datos?.montoDolares) || Number((montoCordobas / CORDOBAS_POR_DOLAR).toFixed(2)),
     metodoPago: datos?.paymethod ?? datos?.metodoPago ?? '',
     cuentaPago: datos?.payaccount ?? datos?.cuentaPago ?? '',
+    clienteEliminado: datos?.deletedClient === true,
     estado: datos?.status ?? datos?.estado ?? 'En espera',
     creadaEn: Number(datos?.createAt ?? datos?.creadaEn) || 0,
     confirmadaEn: Number(datos?.confirmedAt ?? datos?.confirmadaEn) || 0,
@@ -112,19 +117,30 @@ function combinarSolicitudes(grupos) {
 }
 
 // Escucha las estructuras actuales y heredadas para conservar el historial previo.
-export function observarSolicitudes(alCambiar, alFallar) {
+function observarSolicitudesAdmin(alCambiar, alFallar, soloClientesActivos = false) {
   const base = requerirBaseDatos()
   const datos = { servicio: [], servicioAnterior: [], respaldo: [], antiguas: [] }
+  if (soloClientesActivos) datos.clientes = {}
   const esperado = Object.keys(datos).length
   return observarArregloConCache({
-    clave: crearClaveCache('solicitudes', 'admin'),
+    clave: crearClaveCache(soloClientesActivos ? 'solicitudes-activos' : 'solicitudes', 'admin'),
     alCambiar,
     alFallar,
+    usarCacheInicial: !soloClientesActivos,
     observar: (publicar, fallar) => {
       const recibidos = new Set()
       const publicarSiCompleto = (fuente) => {
         recibidos.add(fuente)
-        if (recibidos.size === esperado) publicar(combinarSolicitudes(Object.values(datos)))
+        if (recibidos.size !== esperado) return
+        const solicitudes = combinarSolicitudes([datos.servicio, datos.servicioAnterior, datos.respaldo, datos.antiguas])
+        if (!soloClientesActivos) {
+          publicar(solicitudes)
+          return
+        }
+        const usuariosActivos = new Set(Object.entries(datos.clientes || {})
+          .filter(([, perfil]) => perfil?.rol === 'client' && perfil?.estado === 'activo')
+          .map(([clave, perfil]) => String(perfil.usuario || decodificarUsuario(clave)).trim().toLocaleLowerCase()))
+        publicar(solicitudes.filter((solicitud) => usuariosActivos.has(String(solicitud.clienteUsuario).trim().toLocaleLowerCase())))
       }
       const detener = [
         onValue(ref(base, 'Service/Users'), (snapshot) => { datos.servicio = leerSolicitudesDeServicio(snapshot.val(), 'Service/Users'); publicarSiCompleto('servicio') }, fallar),
@@ -132,9 +148,45 @@ export function observarSolicitudes(alCambiar, alFallar) {
         onValue(ref(base, 'App/Backup/Users'), (snapshot) => { datos.respaldo = leerSolicitudesDeRespaldo(snapshot.val()); publicarSiCompleto('respaldo') }, fallar),
         onValue(ref(base, 'Recargas'), (snapshot) => { datos.antiguas = leerSolicitudesAntiguas(snapshot.val()); publicarSiCompleto('antiguas') }, fallar),
       ]
+      if (soloClientesActivos) detener.push(onValue(ref(base, 'Auth/register/users'), (snapshot) => {
+        datos.clientes = snapshot.val() || {}
+        publicarSiCompleto('clientes')
+      }, fallar))
       return () => detener.forEach((parar) => parar())
     },
   })
+}
+
+// Observa todas las solicitudes para informes que conservan el historial financiero completo.
+export function observarSolicitudes(alCambiar, alFallar) {
+  return observarSolicitudesAdmin(alCambiar, alFallar)
+}
+
+// Oculta las solicitudes de clientes inactivos; se muestran de nuevo al reactivar su cuenta.
+export function observarSolicitudesClientesActivos(alCambiar, alFallar) {
+  return observarSolicitudesAdmin(alCambiar, alFallar, true)
+}
+
+// Reúne las copias de un cliente antes de eliminar sus datos personales y operativos.
+export async function obtenerSolicitudesDeCliente(usuario) {
+  const base = requerirBaseDatos()
+  const clave = crearClaveUsuario(usuario)
+  const rutas = [
+    `Service/Users/${clave}`,
+    `App/Service/Users/${clave}`,
+    `App/Backup/Users/${clave}`,
+    'Recargas',
+  ]
+  const instantaneas = await Promise.all(rutas.map((ruta) => get(ref(base, ruta))))
+  const [servicio, servicioAnterior, respaldo, antiguas] = instantaneas
+  const solicitudes = combinarSolicitudes([
+    leerSolicitudesDeServicio({ [clave]: servicio.val() }, 'Service/Users'),
+    leerSolicitudesDeServicio({ [clave]: servicioAnterior.val() }, 'App/Service/Users'),
+    leerSolicitudesDeRespaldo({ [clave]: respaldo.val() }),
+    leerSolicitudesAntiguas(antiguas.val()),
+  ])
+  const usuarioNormalizado = String(usuario || '').trim().toLocaleLowerCase()
+  return solicitudes.filter((solicitud) => String(solicitud.clienteUsuario).trim().toLocaleLowerCase() === usuarioNormalizado)
 }
 
 // Observa solo las rutas del usuario conectado para su historial personal.

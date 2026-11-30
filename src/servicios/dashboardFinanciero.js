@@ -118,6 +118,7 @@ function formarVentaDiaria(solicitud, tasa) {
     game: solicitud.juego,
     customerName: solicitud.clienteNombre,
     customerUser: solicitud.clienteUsuario,
+    clienteEliminado: solicitud.clienteEliminado === true,
     confirmedAt: Number(solicitud.confirmadaEn || solicitud.creadaEn) || 0,
     saleNIO: Number(ingreso.toFixed(2)),
     costNIO: calculo.costoConocido ? calculo.costoCordobas : null,
