@@ -308,18 +308,6 @@ export default function Solicitudes({ usuario }) {
                 >
                   <button
                     type="button"
-                    className={`request-state-button request-wait-button ${solicitud.estado === "En espera" ? "is-current" : ""}`}
-                    aria-pressed={solicitud.estado === "En espera"}
-                    disabled={
-                      Boolean(actualizando) || solicitud.estado === "En espera"
-                    }
-                    onClick={() => pedirCambioEstado(solicitud, "En espera")}
-                  >
-                    <Clock3 size={15} />
-                    <span>En espera</span>
-                  </button>
-                  <button
-                    type="button"
                     className={`request-state-button request-approve-button ${solicitud.estado === "Confirmada" ? "is-current" : ""}`}
                     aria-pressed={solicitud.estado === "Confirmada"}
                     disabled={
