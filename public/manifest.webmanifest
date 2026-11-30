@@ -4,7 +4,7 @@
   "short_name": "Phoenix",
   "description": "Organiza solicitudes y clientes de tu negocio.",
   "lang": "es",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "categories": ["business", "productivity"],

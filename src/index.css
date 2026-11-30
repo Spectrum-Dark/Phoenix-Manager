@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Geist+Mono:wght@500&family=Inter:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
-
 /* Tokens de color y tipografía para mantener coherencia en todas las vistas. */
 :root{font-family:'DM Sans',sans-serif;color:#e8e9e8;background:#101110;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-optical-sizing:auto;font-weight:400;color-scheme:dark;--fondo:#101110;--panel:#171817;--panel-2:#1b1d1b;--borde:#2a2c29;--texto:#e8e9e8;--muted:#84877f;--verde:#1db954;--verde-claro:#75e29b}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button,input{font:inherit}button,a{-webkit-tap-highlight-color:transparent}button{color:inherit}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #70d994;outline-offset:3px}::selection{background:#1db95466;color:#fff}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 

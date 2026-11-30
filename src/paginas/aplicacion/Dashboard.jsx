@@ -3,10 +3,14 @@ import { AlertTriangle, ChartNoAxesCombined, CircleDollarSign, ClipboardCheck, L
 import ControlesPaginacion from '../../componentes/aplicacion/ControlesPaginacion.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
 import { formatoCordobas } from '../../servicios/formatoMoneda.js'
+import { crearClaveCache, leerArregloCache } from '../../servicios/cacheLocal.js'
 import {
+  calcularCorteFinancieroDiario,
   fechaFinancieraManagua,
   guardarCorteFinancieroDiario,
+  leerTipoCambioCacheado,
   observarDatosFinancieros,
+  TASA_DOLAR_INICIAL,
   obtenerTipoCambioDiario,
 } from '../../servicios/dashboardFinanciero.js'
 
@@ -22,103 +26,111 @@ const formatoTipoCambio = new Intl.NumberFormat('es-NI', { minimumFractionDigits
 const FECHA_TIPO_CAMBIO = new Intl.DateTimeFormat('es-NI', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Managua',
 })
+const CLAVE_CACHE_SOLICITUDES_ADMIN = crearClaveCache('solicitudes', 'admin')
 
 // Resume las operaciones aprobadas de hoy y persiste un corte separado por fecha.
 export default function Dashboard() {
-  const [tasa, setTasa] = useState(null)
-  const [corte, setCorte] = useState(null)
-  const [cargando, setCargando] = useState(true)
+  const [solicitudesIniciales] = useState(() => leerArregloCache(CLAVE_CACHE_SOLICITUDES_ADMIN))
+  const [tasa, setTasa] = useState(() => leerTipoCambioCacheado() || {
+    rate: TASA_DOLAR_INICIAL,
+    source: 'Tasa de respaldo',
+    stale: true,
+  })
+  const [solicitudes, setSolicitudes] = useState(solicitudesIniciales)
+  const [cargando, setCargando] = useState(!solicitudesIniciales)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [paginaDetalle, setPaginaDetalle] = useState(1)
 
-  // Sincroniza solicitudes aprobadas y guarda una sola suma por día de Managua.
+  // Muestra el arreglo cacheado al instante y actualiza la tasa y los cortes detrás de la vista.
   useEffect(() => {
     let activa = true
     let detener = () => {}
-    let temporizador = 0
+    let temporizadorGuardar = 0
     let temporizadorDiario = 0
     let temporizadorTasa = 0
     let solicitudesActuales = []
-    let tasaActual = null
-    let fechaGuardada = ''
-
-    async function iniciar() {
-      try {
-        tasaActual = await obtenerTipoCambioDiario()
-        if (!activa) return
-        setTasa(tasaActual)
-        detener = observarDatosFinancieros((solicitudes) => {
-          solicitudesActuales = solicitudes
-          window.clearTimeout(temporizador)
-          temporizador = window.setTimeout(async () => {
-            if (!activa) return
-            try {
-              const resumen = await guardarCorteFinancieroDiario(solicitudesActuales, tasaActual)
-              if (!activa) return
-              setCorte(resumen)
-              fechaGuardada = resumen.date
-              setAviso('')
-              setError('')
-            } catch {
-              if (!activa) return
-              setAviso('Los datos cargaron, pero no se pudo guardar el corte diario en Firebase.')
-            } finally {
-              if (activa) setCargando(false)
-            }
-          }, 300)
-        }, () => {
-          if (!activa) return
-          setError('No se pudieron cargar los movimientos financieros. Revisa Firebase y sus permisos.')
-          setCargando(false)
-        })
-        // Refresca el tipo de cambio cada hora, al ritmo de publicación de la API.
-        async function refrescarTasa() {
-          try {
-            const tasaNueva = await obtenerTipoCambioDiario({ prioridadBaja: true })
-            if (!activa) return
-            tasaActual = tasaNueva
-            setTasa(tasaNueva)
-            const resumen = await guardarCorteFinancieroDiario(solicitudesActuales, tasaActual)
-            if (!activa) return
-            fechaGuardada = resumen.date
-            setCorte(resumen)
-            setError('')
-            setAviso(tasaNueva.stale ? 'No se pudo consultar la API; se conserva la última tasa guardada.' : '')
-          } catch {
-            if (activa) setAviso('No se pudo actualizar el tipo de cambio. Se conserva el valor mostrado.')
-          }
-        }
-        temporizadorTasa = window.setInterval(refrescarTasa, 60 * 60 * 1000)
-        // Si el panel sigue abierto a medianoche, abre automáticamente el corte nuevo.
-        temporizadorDiario = window.setInterval(async () => {
-          if (!activa || fechaGuardada === fechaFinancieraManagua()) return
-          try {
-            tasaActual = await obtenerTipoCambioDiario({ prioridadBaja: true })
-            const resumen = await guardarCorteFinancieroDiario(solicitudesActuales, tasaActual)
-            if (!activa) return
-            fechaGuardada = resumen.date
-            setTasa(tasaActual)
-            setCorte(resumen)
-          } catch {
-            if (activa) setAviso('No se pudo abrir el nuevo corte diario. Se intentará de nuevo.')
-          }
-        }, 60_000)
-      } catch (errorInicio) {
-        if (!activa) return
-        setError(errorInicio.message || 'No se pudo cargar el tipo de cambio diario.')
-        setCargando(false)
-      }
+    let tasaActual = leerTipoCambioCacheado() || {
+      rate: TASA_DOLAR_INICIAL,
+      source: 'Tasa de respaldo',
+      stale: true,
     }
-    iniciar()
+    let fechaGuardada = fechaFinancieraManagua()
+    let recibioDatosFirebase = false
+
+    function programarGuardado() {
+      window.clearTimeout(temporizadorGuardar)
+      temporizadorGuardar = window.setTimeout(() => {
+        if (!activa || !recibioDatosFirebase) return
+        guardarCorteFinancieroDiario(solicitudesActuales, tasaActual)
+          .then((resumen) => {
+            if (!activa) return
+            fechaGuardada = resumen.date
+            setAviso(tasaActual.stale ? 'Se conserva la última tasa disponible.' : '')
+          })
+          .catch(() => {
+            if (activa) setAviso('Los datos se muestran, pero no se pudo actualizar el corte guardado.')
+          })
+      }, 250)
+    }
+
+    function actualizarTasa() {
+      obtenerTipoCambioDiario({ prioridadBaja: true }).then((tasaNueva) => {
+        if (!activa) return
+        tasaActual = tasaNueva
+        setTasa(tasaNueva)
+        if (recibioDatosFirebase) programarGuardado()
+      }).catch(() => {
+        if (activa) setAviso('No se pudo actualizar el tipo de cambio. Se conserva la tasa mostrada.')
+      })
+    }
+
+    try {
+      detener = observarDatosFinancieros((lista, fuente) => {
+        if (!activa) return
+        solicitudesActuales = lista
+        setSolicitudes(lista)
+        setCargando(false)
+        if (!fuente?.desdeCache) {
+          recibioDatosFirebase = true
+          setError('')
+          programarGuardado()
+        }
+      }, () => {
+        if (!activa) return
+        setError('No se pudieron cargar los movimientos financieros. Revisa Firebase y sus permisos.')
+        setCargando(false)
+      })
+    } catch {
+      queueMicrotask(() => {
+        if (!activa) return
+        setError('No se pudo conectar con Firebase para cargar las ventas.')
+        setCargando(false)
+      })
+    }
+
+    actualizarTasa()
+    temporizadorTasa = window.setInterval(actualizarTasa, 60 * 60 * 1000)
+    // Si el panel sigue abierto a medianoche, genera el corte de la nueva fecha.
+    temporizadorDiario = window.setInterval(() => {
+      const fechaHoy = fechaFinancieraManagua()
+      if (fechaGuardada === fechaHoy) return
+      fechaGuardada = fechaHoy
+      actualizarTasa()
+    }, 60_000)
+
     return () => {
       activa = false
-      window.clearTimeout(temporizador)
+      window.clearTimeout(temporizadorGuardar)
       window.clearInterval(temporizadorDiario)
       window.clearInterval(temporizadorTasa)
       detener()
     }
   }, [])
+
+  const corte = useMemo(() => solicitudes
+    ? calcularCorteFinancieroDiario(solicitudes, tasa)
+    : null, [solicitudes, tasa])
 
   const ventas = useMemo(() => Object.entries(corte?.sales || {})
     .map(([id, venta]) => ({ id, ...venta }))
@@ -143,7 +155,7 @@ export default function Dashboard() {
       <div className="finance-date"><strong>{FECHA_LOCALIZADA.format(fecha)}</strong><span>El corte cambia con el día de Nicaragua.</span></div>
     </header>
 
-    {tasa && <div className={`finance-rate ${tasa.stale ? 'is-stale' : ''}`} aria-live="polite"><span className="finance-rate-dot" /><span>Tipo de cambio actual</span><strong>US$1 = C${formatoTipoCambio.format(tasa.rate)}</strong><span className="finance-rate-updated">{tasa.stale ? 'Mostrando última tasa guardada' : `Actualizado ${FECHA_TIPO_CAMBIO.format(new Date(tasa.capturedAt))}`}</span></div>}
+    {tasa && <div className={`finance-rate ${tasa.stale ? 'is-stale' : ''}`} aria-live="polite"><span className="finance-rate-dot" /><span>Tipo de cambio actual</span><strong>US$1 = C${formatoTipoCambio.format(tasa.rate)}</strong><span className="finance-rate-updated">{tasa.stale ? tasa.source === 'Tasa de respaldo' ? 'Usando tasa de respaldo' : 'Mostrando última tasa guardada' : tasa.capturedAt ? `Actualizado ${FECHA_TIPO_CAMBIO.format(new Date(tasa.capturedAt))}` : 'Tasa actualizada'}</span></div>}
     {error && <p className="requests-error" role="alert">{error}</p>}
     {aviso && <p className="requests-notice" role="status">{aviso}</p>}
     {pendienteCosto > 0 && <p className="finance-warning"><AlertTriangle size={17} />La ganancia excluye {pendienteCosto} venta{pendienteCosto === 1 ? '' : 's'} de juegos sin costo de compra configurado.</p>}

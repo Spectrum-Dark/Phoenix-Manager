@@ -25,19 +25,48 @@ export function crearClaveCache(tipo, rol, usuario = '') {
   return `${PREFIJO_CACHE}${tipo}:${cuenta}`
 }
 
-function leerArreglo(clave) {
+function leerRegistroCache(clave) {
   try {
     if (typeof window === 'undefined') return null
     const guardado = window.localStorage.getItem(clave)
     if (!guardado) return null
     const registro = JSON.parse(guardado)
-    if (registro?.version !== VERSION_CACHE || !Array.isArray(registro.datos)) {
+    if (registro?.version !== VERSION_CACHE || !Object.hasOwn(registro, 'datos')) {
       window.localStorage.removeItem(clave)
       return null
     }
-    return registro.datos
+    return registro
   } catch {
     return null
+  }
+}
+
+function leerArreglo(clave) {
+  const registro = leerRegistroCache(clave)
+  return Array.isArray(registro?.datos) ? registro.datos : null
+}
+
+export function leerArregloCache(clave) {
+  return leerArreglo(clave)
+}
+
+export function leerValorCache(clave) {
+  return leerRegistroCache(clave)?.datos ?? null
+}
+
+export function guardarValorCache(clave, valor) {
+  try {
+    if (typeof window === 'undefined') return
+    const valorSeguro = quitarDatosSensibles(valor)
+    const anterior = leerValorCache(clave)
+    if (anterior !== null && JSON.stringify(anterior) === JSON.stringify(valorSeguro)) return
+    window.localStorage.setItem(clave, JSON.stringify({
+      version: VERSION_CACHE,
+      actualizadoEn: Date.now(),
+      datos: valorSeguro,
+    }))
+  } catch {
+    // La caché es opcional; una cuota llena no debe interrumpir el Dashboard.
   }
 }
 
