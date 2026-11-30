@@ -45,7 +45,7 @@ export default function Juegos({ usuario }) {
         if (!activa) return
         setError('No se pudieron cargar tus juegos. Revisa la conexión y los permisos de Realtime Database.')
         setCargando(false)
-      })
+      }, usuario.rol)
     } catch {
       queueMicrotask(() => {
         if (!activa) return
@@ -54,7 +54,7 @@ export default function Juegos({ usuario }) {
       })
     }
     return () => { activa = false; detener() }
-  }, [usuario.usuario])
+  }, [usuario.rol, usuario.usuario])
 
   // Filtra por nombre, juego e identificador antes de paginar los resultados.
   const registrosVisibles = useMemo(() => {
@@ -149,7 +149,7 @@ export default function Juegos({ usuario }) {
           </header>
           <div className="service-card-data"><DatosDelJuego registro={registro} /></div>
           <footer className="game-card-actions service-card-actions">
-            <button className="game-action game-edit-action" type="button" aria-label={`Editar dato de ${registro.juego}`} title="Editar juego" onClick={() => abrirEdicion(registro)} disabled={Boolean(operacion)}><Pencil size={17} /><span>Editar</span></button>
+            <button className="game-action game-edit-action" type="button" aria-label={`Editar dato de ${registro.juego}`} title={registro.cacheIncompleto ? 'Disponible al terminar la sincronización' : 'Editar juego'} onClick={() => abrirEdicion(registro)} disabled={Boolean(operacion) || Boolean(registro.cacheIncompleto)}><Pencil size={17} /><span>Editar</span></button>
             <button className="game-action game-remove-action" type="button" aria-label={`Eliminar dato de ${registro.juego}`} title="Eliminar dato" onClick={() => { setErrorEliminar(''); setJuegoAEliminar(registro) }} disabled={Boolean(operacion)}><Trash2 size={17} /><span>Eliminar</span></button>
           </footer>
         </article>)}

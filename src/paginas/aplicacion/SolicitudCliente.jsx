@@ -62,6 +62,7 @@ export default function SolicitudCliente({ usuario }) {
             setCargandoCatalogo(false);
           }
         },
+        usuario.rol,
       );
     } catch {
       queueMicrotask(() => {
@@ -363,9 +364,9 @@ export default function SolicitudCliente({ usuario }) {
                           : "No tienes datos guardados"}
                     </option>
                     {registrosJuego.map((registro) => (
-                      <option key={registro.id} value={registro.id}>
+                      <option key={registro.id} value={registro.id} disabled={registro.cacheIncompleto}>
                         {registro.tipoDato === "cuenta"
-                          ? registro.usuarioRoblox
+                          ? `${registro.usuarioRoblox}${registro.cacheIncompleto ? " · sincronizando" : ""}`
                           : registro.idJugador}
                       </option>
                     ))}

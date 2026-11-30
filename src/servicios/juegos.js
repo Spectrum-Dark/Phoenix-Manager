@@ -1,5 +1,6 @@
 import { get, onValue, push, ref, remove, set, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
+import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
 // Nodos y formularios de los juegos disponibles para la cuenta en sesión.
 export const JUEGOS = [
@@ -32,16 +33,24 @@ function leerRegistrosDeJuego(carpeta, datosJuego) {
 }
 
 // Escucha únicamente App/Users/{usuario} para no mezclar datos de otras cuentas.
-export function observarJuegos(usuario, alCambiar, alFallar) {
+export function observarJuegos(usuario, alCambiar, alFallar, rol = 'client') {
   const base = requerirBaseDatos()
   const ruta = `App/Users/${claveUsuario(usuario)}`
-  return onValue(ref(base, ruta), (instantanea) => {
-    const juegos = instantanea.val() || {}
-    const registros = Object.entries(juegos).flatMap(([carpeta, datosJuego]) => (
-      leerRegistrosDeJuego(carpeta, datosJuego)
-    )).sort((a, b) => b.creadoEn - a.creadoEn)
-    alCambiar(registros)
-  }, alFallar)
+  return observarArregloConCache({
+    clave: crearClaveCache('juegos', rol, usuario),
+    alCambiar,
+    alFallar,
+    alLeerCache: (registros) => registros.map((registro) => registro.tipoDato === 'cuenta'
+      ? { ...registro, cacheIncompleto: true }
+      : registro),
+    observar: (publicar, fallar) => onValue(ref(base, ruta), (instantanea) => {
+      const juegos = instantanea.val() || {}
+      const registros = Object.entries(juegos).flatMap(([carpeta, datosJuego]) => (
+        leerRegistrosDeJuego(carpeta, datosJuego)
+      )).sort((a, b) => b.creadoEn - a.creadoEn)
+      publicar(registros)
+    }, fallar),
+  })
 }
 
 function obtenerRutaRegistro(usuarioKey, opcion, id) {

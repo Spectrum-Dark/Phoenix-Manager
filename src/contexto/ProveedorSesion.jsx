@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SesionContexto } from './sesion.js'
+import { limpiarCacheAplicacion } from '../servicios/cacheLocal.js'
 
 const CLAVE_SESION = 'phoenix-manager-session'
 
@@ -21,7 +22,7 @@ export function ProveedorSesion({ children }) {
   const valor = useMemo(() => ({
     usuario,
     entrar(perfil) { localStorage.setItem(CLAVE_SESION, JSON.stringify(perfil)); setUsuario(perfil) },
-    salir() { localStorage.removeItem(CLAVE_SESION); setUsuario(null) },
+    salir() { limpiarCacheAplicacion(); localStorage.removeItem(CLAVE_SESION); setUsuario(null) },
   }), [usuario])
   return <SesionContexto.Provider value={valor}>{children}</SesionContexto.Provider>
 }

@@ -1,5 +1,6 @@
 import { onValue, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
+import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
 // Estados y conversión compartidos por la vista administrativa.
 export const ESTADOS_SOLICITUD = ['En espera', 'Confirmada', 'Rechazada']
@@ -114,14 +115,26 @@ function combinarSolicitudes(grupos) {
 export function observarSolicitudes(alCambiar, alFallar) {
   const base = requerirBaseDatos()
   const datos = { servicio: [], servicioAnterior: [], respaldo: [], antiguas: [] }
-  const publicar = () => alCambiar(combinarSolicitudes(Object.values(datos)))
-  const detener = [
-    onValue(ref(base, 'Service/Users'), (snapshot) => { datos.servicio = leerSolicitudesDeServicio(snapshot.val(), 'Service/Users'); publicar() }, alFallar),
-    onValue(ref(base, 'App/Service/Users'), (snapshot) => { datos.servicioAnterior = leerSolicitudesDeServicio(snapshot.val(), 'App/Service/Users'); publicar() }, alFallar),
-    onValue(ref(base, 'App/Backup/Users'), (snapshot) => { datos.respaldo = leerSolicitudesDeRespaldo(snapshot.val()); publicar() }, alFallar),
-    onValue(ref(base, 'Recargas'), (snapshot) => { datos.antiguas = leerSolicitudesAntiguas(snapshot.val()); publicar() }, alFallar),
-  ]
-  return () => detener.forEach((parar) => parar())
+  const esperado = Object.keys(datos).length
+  return observarArregloConCache({
+    clave: crearClaveCache('solicitudes', 'admin'),
+    alCambiar,
+    alFallar,
+    observar: (publicar, fallar) => {
+      const recibidos = new Set()
+      const publicarSiCompleto = (fuente) => {
+        recibidos.add(fuente)
+        if (recibidos.size === esperado) publicar(combinarSolicitudes(Object.values(datos)))
+      }
+      const detener = [
+        onValue(ref(base, 'Service/Users'), (snapshot) => { datos.servicio = leerSolicitudesDeServicio(snapshot.val(), 'Service/Users'); publicarSiCompleto('servicio') }, fallar),
+        onValue(ref(base, 'App/Service/Users'), (snapshot) => { datos.servicioAnterior = leerSolicitudesDeServicio(snapshot.val(), 'App/Service/Users'); publicarSiCompleto('servicioAnterior') }, fallar),
+        onValue(ref(base, 'App/Backup/Users'), (snapshot) => { datos.respaldo = leerSolicitudesDeRespaldo(snapshot.val()); publicarSiCompleto('respaldo') }, fallar),
+        onValue(ref(base, 'Recargas'), (snapshot) => { datos.antiguas = leerSolicitudesAntiguas(snapshot.val()); publicarSiCompleto('antiguas') }, fallar),
+      ]
+      return () => detener.forEach((parar) => parar())
+    },
+  })
 }
 
 // Observa solo las rutas del usuario conectado para su historial personal.
@@ -129,22 +142,34 @@ export function observarSolicitudesCliente(usuario, alCambiar, alFallar) {
   const base = requerirBaseDatos()
   const usuarioClave = encodeURIComponent(String(usuario || '').trim().toLowerCase()).replaceAll('.', '%2E')
   const datos = { servicio: [], servicioAnterior: [], respaldo: [] }
-  const publicar = () => alCambiar(combinarSolicitudes(Object.values(datos)))
-  const detener = [
-    onValue(ref(base, `Service/Users/${usuarioClave}`), (snapshot) => {
-      datos.servicio = leerSolicitudesDeServicio({ [usuarioClave]: snapshot.val() }, 'Service/Users')
-      publicar()
-    }, alFallar),
-    onValue(ref(base, `App/Service/Users/${usuarioClave}`), (snapshot) => {
-      datos.servicioAnterior = leerSolicitudesDeServicio({ [usuarioClave]: snapshot.val() }, 'App/Service/Users')
-      publicar()
-    }, alFallar),
-    onValue(ref(base, `App/Backup/Users/${usuarioClave}`), (snapshot) => {
-      datos.respaldo = leerSolicitudesDeRespaldo({ [usuarioClave]: snapshot.val() })
-      publicar()
-    }, alFallar),
-  ]
-  return () => detener.forEach((parar) => parar())
+  const esperado = Object.keys(datos).length
+  return observarArregloConCache({
+    clave: crearClaveCache('solicitudes', 'client', usuario),
+    alCambiar,
+    alFallar,
+    observar: (publicar, fallar) => {
+      const recibidos = new Set()
+      const publicarSiCompleto = (fuente) => {
+        recibidos.add(fuente)
+        if (recibidos.size === esperado) publicar(combinarSolicitudes(Object.values(datos)))
+      }
+      const detener = [
+        onValue(ref(base, `Service/Users/${usuarioClave}`), (snapshot) => {
+          datos.servicio = leerSolicitudesDeServicio({ [usuarioClave]: snapshot.val() }, 'Service/Users')
+          publicarSiCompleto('servicio')
+        }, fallar),
+        onValue(ref(base, `App/Service/Users/${usuarioClave}`), (snapshot) => {
+          datos.servicioAnterior = leerSolicitudesDeServicio({ [usuarioClave]: snapshot.val() }, 'App/Service/Users')
+          publicarSiCompleto('servicioAnterior')
+        }, fallar),
+        onValue(ref(base, `App/Backup/Users/${usuarioClave}`), (snapshot) => {
+          datos.respaldo = leerSolicitudesDeRespaldo({ [usuarioClave]: snapshot.val() })
+          publicarSiCompleto('respaldo')
+        }, fallar),
+      ]
+      return () => detener.forEach((parar) => parar())
+    },
+  })
 }
 
 // Actualiza el estado en cada copia para que servicio y backup no se desincronicen.

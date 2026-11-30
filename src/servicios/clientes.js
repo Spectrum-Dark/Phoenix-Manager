@@ -1,5 +1,6 @@
 import { onValue, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
+import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
 // Mantiene compatibles las claves de usuario usadas en Realtime Database.
 function crearClaveUsuario(usuario) {
@@ -9,14 +10,19 @@ function crearClaveUsuario(usuario) {
 // Escucha perfiles y entrega solo cuentas client, excluyendo a los administradores.
 export function observarClientes(alCambiar, alFallar) {
   const base = requerirBaseDatos()
-  return onValue(ref(base, 'Auth/register/users'), (instantanea) => {
-    const datos = instantanea.val() || {}
-    const clientes = Object.entries(datos)
-      .map(([clave, perfil]) => ({ ...perfil, usuario: perfil.usuario || decodeURIComponent(clave.replaceAll('%2E', '.')) }))
-      .filter((perfil) => perfil.rol === 'client')
-      .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'))
-    alCambiar(clientes)
-  }, alFallar)
+  return observarArregloConCache({
+    clave: crearClaveCache('clientes', 'admin'),
+    alCambiar,
+    alFallar,
+    observar: (publicar, fallar) => onValue(ref(base, 'Auth/register/users'), (instantanea) => {
+      const datos = instantanea.val() || {}
+      const clientes = Object.entries(datos)
+        .map(([clave, perfil]) => ({ ...perfil, usuario: perfil.usuario || decodeURIComponent(clave.replaceAll('%2E', '.')) }))
+        .filter((perfil) => perfil.rol === 'client')
+        .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'))
+      publicar(clientes)
+    }, fallar),
+  })
 }
 
 // Actualiza el estado del perfil y del acceso en una sola escritura multipath.
