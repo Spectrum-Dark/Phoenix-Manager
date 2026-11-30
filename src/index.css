@@ -965,7 +965,7 @@ html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 .auth-card .auth-switch a:hover{text-decoration:underline}
 .auth-card .form-notice{padding:10px 12px;border:1px solid #75484a;border-radius:6px;background:#291b1d;color:#ffbac3;font:400 13px/1.4 system-ui,sans-serif}
 @media(max-width:480px){
-  .auth-page{align-content:start;padding:clamp(24px,7vh,52px) 16px}
+  .auth-page{align-content:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
   .auth-card{padding:24px 20px}
   .auth-brand{margin-block-end:28px}
   .auth-heading{margin-block-end:22px}
