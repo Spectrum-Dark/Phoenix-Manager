@@ -1,9 +1,17 @@
-import { get, onValue, ref, update } from 'firebase/database'
+import { get, onValue, push, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
 import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
 // Estados y conversión compartidos por la vista administrativa.
-export const ESTADOS_SOLICITUD = ['En espera', 'Confirmada', 'Rechazada']
+export const ESTADOS_SOLICITUD = ['En espera', 'Procesando', 'Completado', 'Rechazada']
+const TRANSICIONES_SOLICITUD = {
+  'En espera': ['Procesando', 'Rechazada'],
+  Procesando: ['Completado', 'Rechazada'],
+}
+
+export function claseEstadoSolicitud(estado) {
+  return ({ 'En espera': 'is-pending', Procesando: 'is-processing', Completado: 'is-completed', Rechazada: 'is-rejected' })[normalizarEstadoSolicitud(estado)]
+}
 export const CORDOBAS_POR_DOLAR = 50
 
 // Convierte una clave Firebase de usuario al texto visible si no hay alias guardado.
@@ -13,6 +21,15 @@ function decodificarUsuario(clave) {
 
 function crearClaveUsuario(usuario) {
   return encodeURIComponent(String(usuario || '').trim().toLowerCase()).replaceAll('.', '%2E')
+}
+
+// Mapea los estados históricos al vocabulario actual de los cuatro pasos.
+export function normalizarEstadoSolicitud(estado) {
+  const valor = String(estado || '').trim().toLocaleLowerCase()
+  if (['confirmada', 'confirmado', 'aprobada', 'aprobado', 'completada', 'completado'].includes(valor)) return 'Completado'
+  if (['procesando', 'en proceso', 'processing'].includes(valor)) return 'Procesando'
+  if (['rechazada', 'rechazado', 'denegada', 'denegado'].includes(valor)) return 'Rechazada'
+  return 'En espera'
 }
 
 // Normaliza nombres de carpetas de juego como FreeFire para mostrarlos en español.
@@ -58,7 +75,7 @@ function normalizarSolicitud({ id, usuarioClave, juegoClave, datos, ruta }) {
     metodoPago: datos?.paymethod ?? datos?.metodoPago ?? '',
     cuentaPago: datos?.payaccount ?? datos?.cuentaPago ?? '',
     clienteEliminado: datos?.deletedClient === true,
-    estado: datos?.status ?? datos?.estado ?? 'En espera',
+    estado: normalizarEstadoSolicitud(datos?.status ?? datos?.estado),
     creadaEn: Number(datos?.createAt ?? datos?.creadaEn) || 0,
     confirmadaEn: Number(datos?.confirmedAt ?? datos?.confirmadaEn) || 0,
     origenes: [ruta],
@@ -120,27 +137,25 @@ function combinarSolicitudes(grupos) {
 function observarSolicitudesAdmin(alCambiar, alFallar, soloClientesActivos = false) {
   const base = requerirBaseDatos()
   const datos = { servicio: [], servicioAnterior: [], respaldo: [], antiguas: [] }
-  if (soloClientesActivos) datos.clientes = {}
-  const esperado = Object.keys(datos).length
+  datos.clientes = {}
+      const esperado = Object.keys(datos).length
   return observarArregloConCache({
     clave: crearClaveCache(soloClientesActivos ? 'solicitudes-activos' : 'solicitudes', 'admin'),
     alCambiar,
     alFallar,
-    usarCacheInicial: !soloClientesActivos,
+    usarCacheInicial: false,
+    alLeerCache: (solicitudes) => solicitudes.map((solicitud) => ({ ...solicitud, estado: normalizarEstadoSolicitud(solicitud.estado) })),
     observar: (publicar, fallar) => {
       const recibidos = new Set()
       const publicarSiCompleto = (fuente) => {
         recibidos.add(fuente)
         if (recibidos.size !== esperado) return
         const solicitudes = combinarSolicitudes([datos.servicio, datos.servicioAnterior, datos.respaldo, datos.antiguas])
-        if (!soloClientesActivos) {
-          publicar(solicitudes)
-          return
-        }
-        const usuariosActivos = new Set(Object.entries(datos.clientes || {})
-          .filter(([, perfil]) => perfil?.rol === 'client' && perfil?.estado === 'activo')
+        const perfiles = Object.entries(datos.clientes || {})
+        const usuariosPermitidos = new Set(perfiles
+          .filter(([, perfil]) => perfil?.rol === 'client' && perfil?.testing !== true && (!soloClientesActivos || perfil?.estado === 'activo'))
           .map(([clave, perfil]) => String(perfil.usuario || decodificarUsuario(clave)).trim().toLocaleLowerCase()))
-        publicar(solicitudes.filter((solicitud) => usuariosActivos.has(String(solicitud.clienteUsuario).trim().toLocaleLowerCase())))
+        publicar(solicitudes.filter((solicitud) => usuariosPermitidos.has(String(solicitud.clienteUsuario).trim().toLocaleLowerCase())))
       }
       const detener = [
         onValue(ref(base, 'Service/Users'), (snapshot) => { datos.servicio = leerSolicitudesDeServicio(snapshot.val(), 'Service/Users'); publicarSiCompleto('servicio') }, fallar),
@@ -148,7 +163,7 @@ function observarSolicitudesAdmin(alCambiar, alFallar, soloClientesActivos = fal
         onValue(ref(base, 'App/Backup/Users'), (snapshot) => { datos.respaldo = leerSolicitudesDeRespaldo(snapshot.val()); publicarSiCompleto('respaldo') }, fallar),
         onValue(ref(base, 'Recargas'), (snapshot) => { datos.antiguas = leerSolicitudesAntiguas(snapshot.val()); publicarSiCompleto('antiguas') }, fallar),
       ]
-      if (soloClientesActivos) detener.push(onValue(ref(base, 'Auth/register/users'), (snapshot) => {
+      detener.push(onValue(ref(base, 'Auth/register/users'), (snapshot) => {
         datos.clientes = snapshot.val() || {}
         publicarSiCompleto('clientes')
       }, fallar))
@@ -157,7 +172,7 @@ function observarSolicitudesAdmin(alCambiar, alFallar, soloClientesActivos = fal
   })
 }
 
-// Observa todas las solicitudes para informes que conservan el historial financiero completo.
+// Observa las solicitudes productivas y excluye a los clientes reservados para Testing.
 export function observarSolicitudes(alCambiar, alFallar) {
   return observarSolicitudesAdmin(alCambiar, alFallar)
 }
@@ -190,15 +205,39 @@ export async function obtenerSolicitudesDeCliente(usuario) {
 }
 
 // Observa solo las rutas del usuario conectado para su historial personal.
-export function observarSolicitudesCliente(usuario, alCambiar, alFallar) {
+export function observarSolicitudesCliente(usuario, alCambiar, alFallar, testing = false, marcadorResuelto = false) {
   const base = requerirBaseDatos()
   const usuarioClave = encodeURIComponent(String(usuario || '').trim().toLowerCase()).replaceAll('.', '%2E')
+  if (!testing && !marcadorResuelto) {
+    let cancelado = false
+    let detener = () => {}
+    get(ref(base, `Auth/login/${usuarioClave}/testing`)).then((snapshot) => {
+      if (cancelado) return
+      detener = observarSolicitudesCliente(usuario, alCambiar, alFallar, snapshot.val() === true, true)
+    }).catch(alFallar)
+    return () => { cancelado = true; detener() }
+  }
+  if (testing) {
+    return observarArregloConCache({
+      clave: crearClaveCache('solicitudes-testing', 'client', usuario),
+      alCambiar,
+      alFallar,
+      observar: (publicar, fallar) => onValue(ref(base, `App/Testing/Users/${usuarioClave}/Requests`), (snapshot) => {
+        const solicitudes = Object.entries(snapshot.val() || {}).map(([id, datos]) => normalizarSolicitud({
+          id, usuarioClave, juegoClave: datos?.game ?? 'FreeFire', datos,
+          ruta: `App/Testing/Users/${usuarioClave}/Requests/${id}`,
+        })).sort((a, b) => b.creadaEn - a.creadaEn || b.id.localeCompare(a.id))
+        publicar(solicitudes)
+      }, fallar),
+    })
+  }
   const datos = { servicio: [], servicioAnterior: [], respaldo: [] }
   const esperado = Object.keys(datos).length
   return observarArregloConCache({
     clave: crearClaveCache('solicitudes', 'client', usuario),
     alCambiar,
     alFallar,
+    alLeerCache: (solicitudes) => solicitudes.map((solicitud) => ({ ...solicitud, estado: normalizarEstadoSolicitud(solicitud.estado) })),
     observar: (publicar, fallar) => {
       const recibidos = new Set()
       const publicarSiCompleto = (fuente) => {
@@ -224,16 +263,45 @@ export function observarSolicitudesCliente(usuario, alCambiar, alFallar) {
   })
 }
 
+// Añade una solicitud simulada en el mismo espacio aislado que usa el cliente de prueba.
+export function crearSolicitudTesting(cliente, juego, montoCordobas) {
+  const base = requerirBaseDatos()
+  const clave = encodeURIComponent(String(cliente || '').trim().toLowerCase()).replaceAll('.', '%2E')
+  const carpeta = { 'Free Fire': 'FreeFire', Roblox: 'Roblox', 'Blood Strike': 'BloodStrike' }[juego]
+  if (!carpeta) throw new Error('Selecciona un juego válido.')
+  const nodo = ref(base, `App/Testing/Users/${clave}/Requests`)
+  const id = push(nodo).key
+  const marca = Date.now()
+  return update(ref(base), {
+    [`App/Testing/Users/${clave}/Requests/${id}`]: {
+      clientId: '', name: cliente, user: cliente, status: 'En espera', game: juego,
+      nio: Number(montoCordobas) || 0, usd: Number(((Number(montoCordobas) || 0) / CORDOBAS_POR_DOLAR).toFixed(2)),
+      ids: [], paymethod: 'Prueba', createAt: marca,
+    },
+  }).then(() => id)
+}
+
+// Cambia cualquier estado del entorno de pruebas sin pasar por los bloqueos de producción.
+export function actualizarEstadoSolicitudTesting(cliente, solicitud, estado) {
+  if (!ESTADOS_SOLICITUD.includes(estado)) throw new Error('El estado seleccionado no es válido.')
+  const clave = encodeURIComponent(String(cliente || '').trim().toLowerCase()).replaceAll('.', '%2E')
+  return update(ref(requerirBaseDatos()), {
+    [`App/Testing/Users/${clave}/Requests/${solicitud.id}/status`]: estado,
+    ...(estado === 'Completado' ? { [`App/Testing/Users/${clave}/Requests/${solicitud.id}/confirmedAt`]: Date.now() } : {}),
+  })
+}
+
 // Actualiza el estado en cada copia para que servicio y backup no se desincronicen.
 export function actualizarEstadoSolicitud(solicitud, estado) {
   if (!ESTADOS_SOLICITUD.includes(estado)) throw new Error('El estado seleccionado no es válido.')
   if (!solicitud?.origenes?.length) throw new Error('No se encontró la ubicación de esta solicitud.')
-  const marcaConfirmacion = estado === 'Confirmada' ? Date.now() : null
+  if (!TRANSICIONES_SOLICITUD[solicitud.estado]?.includes(estado)) throw new Error('Este cambio de estado no está permitido.')
+  const marcaConfirmacion = estado === 'Completado' ? Date.now() : null
   const cambios = Object.fromEntries(solicitud.origenes.flatMap((ruta) => {
     const prefijo = ruta.startsWith('Recargas/') ? 'estado' : 'status'
     return [
       [`${ruta}/${prefijo}`, estado],
-      [`${ruta}/confirmedAt`, marcaConfirmacion],
+      ...(marcaConfirmacion ? [[`${ruta}/confirmedAt`, marcaConfirmacion]] : []),
     ]
   }))
   return update(ref(requerirBaseDatos()), cambios)

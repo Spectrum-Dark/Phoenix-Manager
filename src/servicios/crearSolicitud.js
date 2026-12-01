@@ -1,4 +1,4 @@
-import { push, ref, update } from 'firebase/database'
+import { get, push, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
 
 // Convierte el usuario al formato de clave que ya usan Juegos y el panel admin.
@@ -10,9 +10,12 @@ function claveUsuario(usuario) {
 export async function crearSolicitud(usuario, solicitud) {
   const base = requerirBaseDatos()
   const clave = claveUsuario(usuario.usuario)
+  const estaEnTesting = usuario.testing === true || (await get(ref(base, `Auth/login/${clave}/testing`))).val() === true
   const juegoClave = { 'Free Fire': 'FreeFire', Roblox: 'Roblox', 'Blood Strike': 'BloodStrike' }[solicitud.juego]
   if (!juegoClave) throw new Error('Selecciona un juego válido.')
-  const nodo = ref(base, `Service/Users/${clave}/${juegoClave}/Data`)
+  const nodo = ref(base, estaEnTesting
+    ? `App/Testing/Users/${clave}/Requests`
+    : `Service/Users/${clave}/${juegoClave}/Data`)
   const solicitudId = push(nodo).key
   const marcaTiempo = Date.now()
   const registro = {
@@ -41,6 +44,10 @@ export async function crearSolicitud(usuario, solicitud) {
   }
   const rutaServicio = `App/Service/Users/${clave}/${juegoClave}/Data/${solicitudId}`
   const rutaRespaldo = `App/Backup/Users/${clave}/Data/${solicitudId}`
+  if (estaEnTesting) {
+    await update(ref(base), { [`App/Testing/Users/${clave}/Requests/${solicitudId}`]: registro })
+    return solicitudId
+  }
   await update(ref(base), { [rutaServicio]: registro, [rutaRespaldo]: registro })
   return solicitudId
 }

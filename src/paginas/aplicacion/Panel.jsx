@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { sileo } from 'sileo'
 import { ChartNoAxesCombined, ClipboardList, History, Settings2, Sparkles } from 'lucide-react'
 import { useAuth } from '../../contexto/useAuth.js'
 import NavegacionInferior from '../../componentes/aplicacion/NavegacionInferior.jsx'
@@ -14,6 +15,9 @@ import Movimientos from './Movimientos.jsx'
 import Dashboard from './Dashboard.jsx'
 import DashboardCliente from './DashboardCliente.jsx'
 import Perfil from './Perfil.jsx'
+import Testing from './Testing.jsx'
+import Soporte from './Soporte.jsx'
+import { observarSolicitudesCliente } from '../../servicios/solicitudes.js'
 
 // Vista inicial para secciones cuya información llegará en iteraciones siguientes.
 function VistaEnPreparacion({ titulo }) {
@@ -26,8 +30,33 @@ function VistaEnPreparacion({ titulo }) {
 export default function Panel() {
   const { usuario, salir } = useAuth(); const navegar = useNavigate(); const [confirmacionSalir, setConfirmacionSalir] = useState(null)
   const ubicacion = useLocation()
+  const estadosNotificados = useRef(null)
+  useEffect(() => {
+    if (usuario.rol !== 'client') return undefined
+    let detener = () => {}
+    estadosNotificados.current = null
+    try {
+      detener = observarSolicitudesCliente(usuario.usuario, (solicitudes) => {
+        const anteriores = estadosNotificados.current
+        const actuales = new Map(solicitudes.map((solicitud) => [solicitud.id, solicitud.estado]))
+        if (anteriores) solicitudes.forEach((solicitud) => {
+          const estadoAnterior = anteriores.get(solicitud.id)
+          if (estadoAnterior === solicitud.estado) return
+          if (solicitud.estado === 'En espera') sileo.info({ title: 'Solicitud recibida', description: `Tu solicitud de ${solicitud.juego} está en espera de atención.` })
+          if (solicitud.estado === 'En espera') sileo.info({ title: 'Solicitud recibida', description: `Tu solicitud de ${solicitud.juego} está en espera de atención.` })
+          if (solicitud.estado === 'Procesando') sileo.info({ title: 'Tu recarga está en proceso', description: `El administrador ya está trabajando en tu solicitud de ${solicitud.juego}.` })
+          if (solicitud.estado === 'Completado') sileo.success({ title: '¡Recarga completada!', description: `Tu solicitud de ${solicitud.juego} ya fue completada.` })
+          if (solicitud.estado === 'Rechazada') sileo.error({ title: 'Solicitud rechazada', description: `Tu solicitud de ${solicitud.juego} fue rechazada. Consulta Movimientos para ver su estado.` })
+        })
+        estadosNotificados.current = actuales
+      }, () => {}, usuario.testing)
+    } catch {
+      // Las pantallas de solicitudes muestran sus propios errores de conexión.
+    }
+    return () => { detener(); estadosNotificados.current = null }
+  }, [usuario.rol, usuario.usuario, usuario.testing])
   function cerrarSesion() { salir(); navegar('/login', { replace: true }) }
   function pedirCierreSesion() { setConfirmacionSalir({ titulo: '¿Cerrar sesión?', descripcion: 'Saldrás de Phoenix Manager en este dispositivo.', textoConfirmar: 'Cerrar sesión', tono: 'warning', confirmar: cerrarSesion }) }
-  const titulos = { '/app': 'Dashboard', '/app/clientes': 'Clientes', '/app/juegos': 'Juegos', '/app/solicitudes': 'Solicitudes', '/app/movimientos': 'Movimientos', '/app/perfil': 'Mi perfil', '/app/configuracion': 'Configuración' }
-  return <div className="app-shell"><NavegacionInferior usuario={usuario} /><div className="app-main"><CabeceraMovil titulo={titulos[ubicacion.pathname] || 'Dashboard'} usuario={usuario} alCerrarSesion={pedirCierreSesion} /><main className="dashboard-content"><Routes><Route index element={usuario.rol === 'admin' ? <Dashboard /> : <DashboardCliente usuario={usuario} />} /><Route path="solicitudes" element={usuario.rol === 'admin' ? <Solicitudes usuario={usuario} /> : <SolicitudCliente usuario={usuario} />} /><Route path="clientes" element={usuario.rol === 'admin' ? <Clientes /> : <Navigate to="/app" replace />} /><Route path="juegos" element={<Juegos usuario={usuario} />} /><Route path="movimientos" element={<Movimientos usuario={usuario} />} /><Route path="perfil" element={<Perfil usuario={usuario} />} /><Route path="configuracion" element={<VistaEnPreparacion titulo="Configuración" />} /></Routes></main></div><DialogoConfirmacion confirmacion={confirmacionSalir} alCerrar={() => setConfirmacionSalir(null)} /></div>
+  const titulos = { '/app': 'Dashboard', '/app/clientes': 'Clientes', '/app/juegos': 'Juegos', '/app/solicitudes': 'Solicitudes', '/app/movimientos': 'Movimientos', '/app/testing': 'Testing', '/app/soporte': 'Soporte', '/app/perfil': 'Mi perfil', '/app/configuracion': 'Configuración' }
+  return <div className="app-shell"><NavegacionInferior usuario={usuario} /><div className="app-main"><CabeceraMovil titulo={titulos[ubicacion.pathname] || 'Dashboard'} usuario={usuario} alCerrarSesion={pedirCierreSesion} /><main className="dashboard-content"><Routes><Route index element={usuario.rol === 'admin' ? <Dashboard /> : <DashboardCliente usuario={usuario} />} /><Route path="solicitudes" element={usuario.rol === 'admin' ? <Solicitudes usuario={usuario} /> : <SolicitudCliente usuario={usuario} />} /><Route path="clientes" element={usuario.rol === 'admin' ? <Clientes /> : <Navigate to="/app" replace />} /><Route path="juegos" element={<Juegos usuario={usuario} />} /><Route path="movimientos" element={<Movimientos usuario={usuario} />} /><Route path="testing" element={usuario.rol === 'admin' ? <Testing /> : <Navigate to="/app" replace />} /><Route path="soporte" element={usuario.rol === 'client' ? <Soporte /> : <Navigate to="/app" replace />} /><Route path="perfil" element={<Perfil usuario={usuario} />} /><Route path="configuracion" element={<VistaEnPreparacion titulo="Configuración" />} /></Routes></main></div><DialogoConfirmacion confirmacion={confirmacionSalir} alCerrar={() => setConfirmacionSalir(null)} /></div>
 }

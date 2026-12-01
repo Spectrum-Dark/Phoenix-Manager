@@ -46,7 +46,7 @@ export async function iniciarSesion({ usuario, contrasena }) {
     const coincide = await bcrypt.compare(contrasena, perfil.contrasena)
     if (!coincide) throw new Error('USUARIO_O_CLAVE')
     if (perfil.estado !== 'activo') throw new Error('CUENTA_INACTIVA')
-    return { nombre: perfil.nombre, rol: perfil.rol === 'admin' ? 'admin' : 'client', userId: perfil.userId, usuario: perfil.usuario }
+    return { nombre: perfil.nombre, rol: perfil.rol === 'admin' ? 'admin' : 'client', userId: perfil.userId, usuario: perfil.usuario, testing: perfil.testing === true }
   } catch (error) {
     if (error.message === 'USUARIO_O_CLAVE') throw new Error('Usuario o contraseña incorrectos.', { cause: error })
     if (error.message === 'CUENTA_INACTIVA') throw new Error('Esta cuenta está inactiva. Contacta al administrador.', { cause: error })
@@ -62,8 +62,10 @@ export async function registrarCuenta({ nombre, usuario, contrasena }) {
     const llave = claveDeUsuario(usuario)
     const hash = await bcrypt.hash(contrasena, 12)
     let perfilCreado = null
+    let errorRegistro = 'USUARIO_EXISTE'
     const resultado = await runTransaction(ref(base, 'Auth'), (actual) => {
       const auth = actual || {}
+      if (auth.testingReserved?.[llave]) { errorRegistro = 'USUARIO_RESERVADO_TESTING'; return undefined }
       const registro = auth.register || {}
       const usuarios = registro.users || {}
       const accesos = auth.login || {}
@@ -78,10 +80,11 @@ export async function registrarCuenta({ nombre, usuario, contrasena }) {
         login: { ...accesos, [llave]: { ...perfil, contrasena: hash } },
       }
     }, { applyLocally: false })
-    if (!resultado.committed || !perfilCreado) throw new Error('USUARIO_EXISTE')
+    if (!resultado.committed || !perfilCreado) throw new Error(errorRegistro)
     return perfilCreado
   } catch (error) {
     if (error.message === 'USUARIO_EXISTE') throw new Error('Ese nombre de usuario ya está registrado.', { cause: error })
+    if (error.message === 'USUARIO_RESERVADO_TESTING') throw new Error('Este nombre de usuario está reservado para el entorno de pruebas.', { cause: error })
     if (error.message?.includes('Falta configurar Firebase')) throw error
     throw traducirError(error)
   }

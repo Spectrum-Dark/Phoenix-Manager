@@ -45,7 +45,7 @@ export default function Juegos({ usuario }) {
         if (!activa) return
         setError('No se pudieron cargar tus juegos. Revisa la conexión y los permisos de Realtime Database.')
         setCargando(false)
-      }, usuario.rol)
+      }, usuario.rol, usuario.testing)
     } catch {
       queueMicrotask(() => {
         if (!activa) return
@@ -54,7 +54,7 @@ export default function Juegos({ usuario }) {
       })
     }
     return () => { activa = false; detener() }
-  }, [usuario.rol, usuario.usuario])
+  }, [usuario.rol, usuario.usuario, usuario.testing])
 
   // Filtra por nombre, juego e identificador antes de paginar los resultados.
   const registrosVisibles = useMemo(() => {
@@ -80,8 +80,8 @@ export default function Juegos({ usuario }) {
     setError('')
     setAviso('')
     try {
-      if (juegoEnEdicion) await actualizarDatoJuego(usuario.usuario, juegoEnEdicion, datos)
-      else await crearDatoJuego(usuario.usuario, datos)
+      if (juegoEnEdicion) await actualizarDatoJuego(usuario.usuario, juegoEnEdicion, datos, usuario.testing)
+      else await crearDatoJuego(usuario.usuario, datos, usuario.testing)
       setAviso(juegoEnEdicion ? 'Los datos del juego se actualizaron.' : 'El juego se agregó correctamente.')
       setDialogoAbierto(false)
       setJuegoEnEdicion(null)
@@ -100,7 +100,7 @@ export default function Juegos({ usuario }) {
     setOperacion('eliminar')
     setErrorEliminar('')
     try {
-      await eliminarDatoJuego(usuario.usuario, juegoAEliminar)
+      await eliminarDatoJuego(usuario.usuario, juegoAEliminar, usuario.testing)
       setAviso(`Se eliminó el dato de ${juegoAEliminar.juego}.`)
       setJuegoAEliminar(null)
     } catch {

@@ -3,7 +3,6 @@ import { AlertTriangle, ChartNoAxesCombined, CircleDollarSign, ClipboardCheck, L
 import ControlesPaginacion from '../../componentes/aplicacion/ControlesPaginacion.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
 import { formatoCordobas } from '../../servicios/formatoMoneda.js'
-import { crearClaveCache, leerArregloCache } from '../../servicios/cacheLocal.js'
 import {
   calcularCorteFinancieroDiario,
   fechaFinancieraManagua,
@@ -26,18 +25,16 @@ const formatoTipoCambio = new Intl.NumberFormat('es-NI', { minimumFractionDigits
 const FECHA_TIPO_CAMBIO = new Intl.DateTimeFormat('es-NI', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Managua',
 })
-const CLAVE_CACHE_SOLICITUDES_ADMIN = crearClaveCache('solicitudes', 'admin')
 
-// Resume las operaciones aprobadas de hoy y persiste un corte separado por fecha.
+// Resume las operaciones completadas de hoy y persiste un corte separado por fecha.
 export default function Dashboard() {
-  const [solicitudesIniciales] = useState(() => leerArregloCache(CLAVE_CACHE_SOLICITUDES_ADMIN))
   const [tasa, setTasa] = useState(() => leerTipoCambioCacheado() || {
     rate: TASA_DOLAR_INICIAL,
     source: 'Tasa de respaldo',
     stale: true,
   })
-  const [solicitudes, setSolicitudes] = useState(solicitudesIniciales)
-  const [cargando, setCargando] = useState(!solicitudesIniciales)
+  const [solicitudes, setSolicitudes] = useState([])
+  const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [paginaDetalle, setPaginaDetalle] = useState(1)
@@ -143,15 +140,15 @@ export default function Dashboard() {
   const pendienteCosto = Number(corte?.costPendingCount || 0)
   const fecha = corte?.date ? new Date(`${corte.date}T12:00:00-06:00`) : new Date()
   const metricas = [
-    { titulo: 'Ventas de hoy', valor: formatoCordobas.format(corte?.salesNIO || 0), icono: CircleDollarSign, tono: 'lime', pie: `${corte?.approvedCount || 0} aprobadas` },
+    { titulo: 'Ventas de hoy', valor: formatoCordobas.format(corte?.salesNIO || 0), icono: CircleDollarSign, tono: 'lime', pie: `${corte?.approvedCount || 0} completadas` },
     { titulo: 'Costo original', valor: formatoCordobas.format(corte?.costNIO || 0), icono: Wallet, tono: 'blue', pie: 'precio de compra' },
     { titulo: 'Ganancia calculada', valor: formatoCordobas.format(corte?.knownProfitNIO || 0), icono: ChartNoAxesCombined, tono: 'purple', pie: pendienteCosto ? `Falta costo en ${pendienteCosto} venta${pendienteCosto === 1 ? '' : 's'}` : 'costo descontado' },
-    { titulo: 'Solicitudes aprobadas', valor: formatoNumero.format(corte?.approvedCount || 0), icono: ClipboardCheck, tono: 'amber', pie: 'cuentan al confirmar' },
+    { titulo: 'Solicitudes completadas', valor: formatoNumero.format(corte?.approvedCount || 0), icono: ClipboardCheck, tono: 'amber', pie: 'cuentan al completar' },
   ]
 
   return <section className="finance-dashboard" aria-labelledby="finance-dashboard-title">
     <header className="finance-dashboard-heading">
-      <div><RotuloModulo icono={LayoutDashboard}>DASHBOARD</RotuloModulo><h1 id="finance-dashboard-title">Resumen financiero</h1><p>Ventas confirmadas, costos de recarga y ganancia del día.</p></div>
+      <div><RotuloModulo icono={LayoutDashboard}>DASHBOARD</RotuloModulo><h1 id="finance-dashboard-title">Resumen financiero</h1><p>Ventas completadas, costos de recarga y ganancia del día.</p></div>
       <div className="finance-date"><strong>{FECHA_LOCALIZADA.format(fecha)}</strong><span>El corte cambia con el día de Nicaragua.</span></div>
     </header>
 
@@ -169,12 +166,12 @@ export default function Dashboard() {
     </div>
 
     <section className="panel-card finance-sales-panel" aria-labelledby="finance-sales-title">
-      <header className="finance-sales-heading"><div><h2 id="finance-sales-title">Detalle de ventas</h2><p>Solo solicitudes aprobadas hoy. Las pendientes no cuentan como venta.</p></div><span>{ventas.length} {ventas.length === 1 ? 'movimiento' : 'movimientos'}</span></header>
-      {cargando ? <p className="client-loading" role="status">Cargando ventas del día…</p> : ventas.length ? <div className="finance-table-scroll" role="region" aria-label="Ventas confirmadas del día" tabIndex="0">
+      <header className="finance-sales-heading"><div><h2 id="finance-sales-title">Detalle de ventas</h2><p>Solo solicitudes completadas hoy. Las que siguen en proceso no cuentan como venta.</p></div><span>{ventas.length} {ventas.length === 1 ? 'movimiento' : 'movimientos'}</span></header>
+      {cargando ? <p className="client-loading" role="status">Cargando ventas del día…</p> : ventas.length ? <div className="finance-table-scroll" role="region" aria-label="Ventas completadas del día" tabIndex="0">
         <table className="finance-table"><thead><tr><th>Cliente</th><th>Juego</th><th>Hora</th><th>Venta</th><th>Costo</th><th>Ganancia</th></tr></thead><tbody>
           {ventasPagina.map((venta) => <tr key={venta.id}><td data-label="Cliente"><strong>{venta.customerName}</strong><small>{venta.clienteEliminado ? 'Registro financiero anonimizado' : `@${venta.customerUser}`}</small></td><td data-label="Juego">{venta.game}</td><td data-label="Hora">{HORA_LOCALIZADA.format(new Date(venta.confirmedAt))}</td><td data-label="Venta">{formatoCordobas.format(venta.saleNIO)}</td><td data-label="Costo">{venta.costConfigured ? formatoCordobas.format(venta.costNIO) : <span className="finance-unconfigured">Costo pendiente</span>}</td><td data-label="Ganancia">{venta.costConfigured ? <strong className={venta.profitNIO >= 0 ? 'finance-profit' : 'finance-loss'}>{formatoCordobas.format(venta.profitNIO)}</strong> : '—'}</td></tr>)}
         </tbody></table>
-      </div> : <div className="finance-empty"><CircleDollarSign size={24} /><strong>{error ? 'No se pudo cargar el detalle' : 'Todavía no hay ventas confirmadas hoy'}</strong><p>Las solicitudes se contabilizan cuando el administrador las aprueba.</p></div>}
+      </div> : <div className="finance-empty"><CircleDollarSign size={24} /><strong>{error ? 'No se pudo cargar el detalle' : 'Todavía no hay ventas completadas hoy'}</strong><p>Las solicitudes se contabilizan cuando el administrador marca la recarga como completada.</p></div>}
     </section>
     {!cargando && ventas.length > 0 && <ControlesPaginacion pagina={paginaActual} totalPaginas={paginasDetalle} inicio={inicioDetalle} fin={finDetalle} total={ventas.length} entidad="ventas" alCambiar={setPaginaDetalle} />}
   </section>

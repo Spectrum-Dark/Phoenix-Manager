@@ -13,6 +13,11 @@ function claveUsuario(usuario) {
   return encodeURIComponent(usuario.trim().toLowerCase()).replaceAll('.', '%2E')
 }
 
+async function cuentaEnTesting(base, usuarioKey, testing) {
+  if (testing) return true
+  return (await get(ref(base, `Auth/login/${usuarioKey}/testing`))).val() === true
+}
+
 // Convierte IDs y cuentas guardadas en el formato que consume la vista.
 function leerRegistrosDeJuego(carpeta, datosJuego) {
   const opcion = JUEGOS.find((juego) => juego.carpeta.toLowerCase() === carpeta.toLowerCase())
@@ -33,11 +38,21 @@ function leerRegistrosDeJuego(carpeta, datosJuego) {
 }
 
 // Escucha únicamente App/Users/{usuario} para no mezclar datos de otras cuentas.
-export function observarJuegos(usuario, alCambiar, alFallar, rol = 'client') {
+export function observarJuegos(usuario, alCambiar, alFallar, rol = 'client', testing = false, marcadorResuelto = false) {
   const base = requerirBaseDatos()
-  const ruta = `App/Users/${claveUsuario(usuario)}`
+  if (!testing && !marcadorResuelto) {
+    const usuarioKey = claveUsuario(usuario)
+    let cancelado = false
+    let detener = () => {}
+    get(ref(base, `Auth/login/${usuarioKey}/testing`)).then((snapshot) => {
+      if (cancelado) return
+      detener = observarJuegos(usuario, alCambiar, alFallar, rol, snapshot.val() === true, true)
+    }).catch(alFallar)
+    return () => { cancelado = true; detener() }
+  }
+  const ruta = testing ? `App/Testing/Users/${claveUsuario(usuario)}/Games` : `App/Users/${claveUsuario(usuario)}`
   return observarArregloConCache({
-    clave: crearClaveCache('juegos', rol, usuario),
+    clave: crearClaveCache(testing ? 'juegos-testing' : 'juegos', rol, usuario),
     alCambiar,
     alFallar,
     alLeerCache: (registros) => registros.map((registro) => registro.tipoDato === 'cuenta'
@@ -53,8 +68,9 @@ export function observarJuegos(usuario, alCambiar, alFallar, rol = 'client') {
   })
 }
 
-function obtenerRutaRegistro(usuarioKey, opcion, id) {
-  return `App/Users/${usuarioKey}/${opcion.carpeta}/${opcion.coleccion}/${id}`
+function obtenerRutaRegistro(usuarioKey, opcion, id, testing = false) {
+  const raiz = testing ? `App/Testing/Users/${usuarioKey}/Games` : `App/Users/${usuarioKey}`
+  return `${raiz}/${opcion.carpeta}/${opcion.coleccion}/${id}`
 }
 
 function validarDatos({ juego, idJugador, usuarioRoblox, contrasenaRoblox }) {
@@ -74,18 +90,20 @@ function validarDatos({ juego, idJugador, usuarioRoblox, contrasenaRoblox }) {
 }
 
 // Agrega un ID o una cuenta al perfil de juego del usuario conectado.
-export async function crearDatoJuego(usuario, datos) {
+export async function crearDatoJuego(usuario, datos, testing = false) {
   const base = requerirBaseDatos()
   const { opcion, valor, id, nombreUsuario } = validarDatos(datos)
   const usuarioKey = claveUsuario(usuario)
-  const coleccion = ref(base, `App/Users/${usuarioKey}/${opcion.carpeta}/${opcion.coleccion}`)
+  const aislado = await cuentaEnTesting(base, usuarioKey, testing)
+  const raiz = aislado ? `App/Testing/Users/${usuarioKey}/Games` : `App/Users/${usuarioKey}`
+  const coleccion = ref(base, `${raiz}/${opcion.carpeta}/${opcion.coleccion}`)
   if (opcion.tipoDato === 'cuenta') {
     const existentes = (await get(coleccion)).val() || {}
     const duplicada = Object.values(existentes).some((cuenta) => cuenta?.username?.toLowerCase() === nombreUsuario.toLowerCase())
     if (duplicada) throw new Error(`La cuenta ${nombreUsuario} ya está registrada.`)
   }
   const clave = opcion.tipoDato === 'id' ? id : push(coleccion).key
-  const destino = ref(base, obtenerRutaRegistro(usuarioKey, opcion, clave))
+  const destino = ref(base, obtenerRutaRegistro(usuarioKey, opcion, clave, aislado))
   if ((await get(destino)).exists()) {
     throw new Error(opcion.tipoDato === 'id' ? 'Ese ID ya está guardado.' : `La cuenta ${nombreUsuario} ya está registrada.`)
   }
@@ -94,12 +112,14 @@ export async function crearDatoJuego(usuario, datos) {
 }
 
 // Edita un registro y lo mueve de nodo si cambia el juego o su identificador.
-export async function actualizarDatoJuego(usuario, registro, datos) {
+export async function actualizarDatoJuego(usuario, registro, datos, testing = false) {
   const base = requerirBaseDatos()
   const { opcion, valor, id, nombreUsuario } = validarDatos(datos)
   const usuarioKey = claveUsuario(usuario)
+  const aislado = await cuentaEnTesting(base, usuarioKey, testing)
   const mismaColeccion = registro.carpetaJuego === opcion.carpeta && registro.coleccion === opcion.coleccion
-  const coleccionNueva = ref(base, `App/Users/${usuarioKey}/${opcion.carpeta}/${opcion.coleccion}`)
+  const raiz = aislado ? `App/Testing/Users/${usuarioKey}/Games` : `App/Users/${usuarioKey}`
+  const coleccionNueva = ref(base, `${raiz}/${opcion.carpeta}/${opcion.coleccion}`)
 
   if (opcion.tipoDato === 'cuenta') {
     const existentes = (await get(coleccionNueva)).val() || {}
@@ -110,8 +130,8 @@ export async function actualizarDatoJuego(usuario, registro, datos) {
   }
 
   const claveNueva = opcion.tipoDato === 'id' ? id : mismaColeccion ? registro.id : push(coleccionNueva).key
-  const rutaAnterior = obtenerRutaRegistro(usuarioKey, { carpeta: registro.carpetaJuego, coleccion: registro.coleccion }, registro.id)
-  const rutaNueva = obtenerRutaRegistro(usuarioKey, opcion, claveNueva)
+  const rutaAnterior = obtenerRutaRegistro(usuarioKey, { carpeta: registro.carpetaJuego, coleccion: registro.coleccion }, registro.id, aislado)
+  const rutaNueva = obtenerRutaRegistro(usuarioKey, opcion, claveNueva, aislado)
   const datosGuardados = { ...valor, createAt: registro.original.createAt || Date.now() }
   if (rutaAnterior !== rutaNueva && (await get(ref(base, rutaNueva))).exists()) {
     throw new Error(opcion.tipoDato === 'id' ? 'Ese ID ya está guardado.' : `La cuenta ${nombreUsuario} ya está registrada.`)
@@ -121,7 +141,10 @@ export async function actualizarDatoJuego(usuario, registro, datos) {
 }
 
 // Elimina solo el ID o la cuenta seleccionados del usuario conectado.
-export function eliminarDatoJuego(usuario, registro) {
-  const ruta = obtenerRutaRegistro(claveUsuario(usuario), { carpeta: registro.carpetaJuego, coleccion: registro.coleccion }, registro.id)
-  return remove(ref(requerirBaseDatos(), ruta))
+export async function eliminarDatoJuego(usuario, registro, testing = false) {
+  const base = requerirBaseDatos()
+  const usuarioKey = claveUsuario(usuario)
+  const aislado = await cuentaEnTesting(base, usuarioKey, testing)
+  const ruta = obtenerRutaRegistro(usuarioKey, { carpeta: registro.carpetaJuego, coleccion: registro.coleccion }, registro.id, aislado)
+  return remove(ref(base, ruta))
 }

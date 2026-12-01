@@ -2,16 +2,16 @@ import { calcularDiamantes } from './diamantes.js'
 import { calcularRobux } from './robux.js'
 import { resumirPaseFreeFire } from './paseFreeFire.js'
 
-// Resume solo compras aprobadas y conserva separado lo enviado y lo recibido.
+// Resume solo compras completadas y conserva separado lo enviado y lo recibido.
 export function resumirActividadCliente(solicitudes) {
-  const aprobadas = solicitudes.filter((solicitud) => solicitud.estado === 'Confirmada')
+  const completadas = solicitudes.filter((solicitud) => solicitud.estado === 'Completado')
   const porJuego = {
     'Free Fire': { solicitudes: 0, invertido: 0, diamantes: 0 },
     Roblox: { solicitudes: 0, invertido: 0, robux: 0 },
     'Blood Strike': { solicitudes: 0, invertido: 0 },
   }
 
-  aprobadas.forEach((solicitud) => {
+  completadas.forEach((solicitud) => {
     const juego = porJuego[solicitud.juego]
     if (!juego) return
     juego.solicitudes += 1
@@ -26,10 +26,11 @@ export function resumirActividadCliente(solicitudes) {
   })
 
   return {
-    aprobadas: aprobadas.length,
+    completadas: completadas.length,
     pendientes: solicitudes.filter((solicitud) => solicitud.estado === 'En espera').length,
+    procesando: solicitudes.filter((solicitud) => solicitud.estado === 'Procesando').length,
     rechazadas: solicitudes.filter((solicitud) => solicitud.estado === 'Rechazada').length,
-    invertido: aprobadas.reduce((total, solicitud) => total + (Number(solicitud.montoCordobas) || 0), 0),
+    invertido: completadas.reduce((total, solicitud) => total + (Number(solicitud.montoCordobas) || 0), 0),
     diamantes: porJuego['Free Fire'].diamantes,
     robux: porJuego.Roblox.robux,
     porJuego,

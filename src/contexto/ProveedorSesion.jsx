@@ -31,8 +31,16 @@ export function ProveedorSesion({ children }) {
       setUsuario(null)
     }
     try {
-      detener = observarEstadoCuenta(usuario.usuario, (estaActivo) => {
-        if (!estaActivo) cerrarSesion()
+      detener = observarEstadoCuenta(usuario.usuario, (estado) => {
+        if (!estado.activo) { cerrarSesion(); return }
+        if (estado.testing !== (usuario.testing === true)) {
+          setUsuario((actual) => {
+            if (!actual || actual.testing === estado.testing) return actual
+            const actualizado = { ...actual, testing: estado.testing }
+            localStorage.setItem(CLAVE_SESION, JSON.stringify(actualizado))
+            return actualizado
+          })
+        }
       }, () => {})
     } catch {
       // Un fallo momentáneo de red no termina la sesión; Firebase reintentará la escucha.

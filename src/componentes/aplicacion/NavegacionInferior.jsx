@@ -3,7 +3,12 @@ import { navegacion } from '../../datos/navegacion.js'
 
 // Navegación inferior persistente, adaptada a los módulos disponibles por rol.
 export default function NavegacionInferior({ usuario }) {
-  const opciones = navegacion.filter((item) => item.etiqueta !== 'Clientes' || usuario.rol === 'admin')
+  const opciones = navegacion.filter((item) => {
+    if (item.etiqueta === 'Clientes' && usuario.rol !== 'admin') return false
+    if (item.soloAdmin && usuario.rol !== 'admin') return false
+    if (item.soloCliente && usuario.rol !== 'client') return false
+    return true
+  })
 
   return <nav className="app-bottom-nav" aria-label="Navegación principal">
     <div className="app-bottom-nav-items">

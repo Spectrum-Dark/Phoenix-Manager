@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ClipboardList, Gamepad2, Plus, Send, Trash2 } from "lucide-react";
+import { sileo } from "sileo";
 import RotuloModulo from "../../componentes/aplicacion/RotuloModulo.jsx";
 import DialogoConfirmacion from "../../componentes/aplicacion/DialogoConfirmacion.jsx";
 import { JUEGOS, observarJuegos } from "../../servicios/juegos.js";
@@ -24,6 +26,7 @@ const formatoUsd = new Intl.NumberFormat("en-US", {
 
 // Permite preparar una solicitud de un juego con varios IDs o cuentas.
 export default function SolicitudCliente({ usuario }) {
+  const navegar = useNavigate();
   const [juego, setJuego] = useState("Free Fire");
   const [catalogo, setCatalogo] = useState([]);
   const [cargandoCatalogo, setCargandoCatalogo] = useState(true);
@@ -38,7 +41,6 @@ export default function SolicitudCliente({ usuario }) {
   const [destinos, setDestinos] = useState([]);
   const [confirmacion, setConfirmacion] = useState(null);
   const [error, setError] = useState("");
-  const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   // Escucha el catálogo privado del cliente para ofrecer sus datos guardados.
@@ -63,6 +65,7 @@ export default function SolicitudCliente({ usuario }) {
           }
         },
         usuario.rol,
+        usuario.testing,
       );
     } catch {
       queueMicrotask(() => {
@@ -76,7 +79,7 @@ export default function SolicitudCliente({ usuario }) {
       activa = false;
       detener();
     };
-  }, [usuario.usuario, juego]);
+  }, [usuario.rol, usuario.usuario, usuario.testing, juego]);
 
   const opcionJuego = JUEGOS.find((item) => item.nombre === juego);
   const registrosJuego = useMemo(
@@ -117,14 +120,12 @@ export default function SolicitudCliente({ usuario }) {
     setTipoFreeFire("diamantes");
     setNivelesPase([]);
     setError("");
-    setAviso("");
   }
 
   // Agrega un destino y su monto individual a la solicitud en preparación.
   function agregarDestino(evento) {
     evento.preventDefault();
     setError("");
-    setAviso("");
     const importe = Number(montoActual);
     const esSolicitudQr = juego === "Roblox" && origen === "manual";
     const identificador = esSolicitudQr
@@ -204,7 +205,6 @@ export default function SolicitudCliente({ usuario }) {
   async function enviarSolicitud() {
     setEnviando(true);
     setError("");
-    setAviso("");
     try {
       await crearSolicitud(usuario, {
         juego,
@@ -214,11 +214,12 @@ export default function SolicitudCliente({ usuario }) {
         cuentaPago,
         telefono: incluyeSolicitudQr ? telefono.trim() : "",
       });
-      setAviso(`Solicitud enviada correctamente.`);
+      if (!usuario.testing) sileo.success({ title: "Solicitud enviada", description: "Abriendo Movimientos para que puedas seguir su estado." });
       setDestinos([]);
       setTelefono("");
       setMetodoPago("");
       setConfirmacion(null);
+      window.setTimeout(() => navegar("/app/movimientos"), 0);
     } catch (errorEnvio) {
       throw new Error(
         errorEnvio.message ||
@@ -234,7 +235,6 @@ export default function SolicitudCliente({ usuario }) {
   function prepararEnvio(evento) {
     evento.preventDefault();
     setError("");
-    setAviso("");
     if (!destinos.length) {
       setError("Agrega al menos un ID o cuenta.");
       return;
@@ -251,7 +251,7 @@ export default function SolicitudCliente({ usuario }) {
     }
     setConfirmacion({
       titulo: "¿Enviar esta solicitud?",
-      descripcion: `${juego} · ${destinos.length} ${destinos.length === 1 ? "destino" : "destinos"} · ${formatoNio.format(totalCordobas)} (${formatoUsd.format(totalDolares)}). Pago por ${metodoPago}.`,
+      descripcion: `${juego} · ${destinos.length} ${destinos.length === 1 ? "destino" : "destinos"} · ${formatoNio.format(totalCordobas)} (${formatoUsd.format(totalDolares)}). Pago por ${metodoPago}. Revisa los datos: al confirmar, la solicitud se guardará y abrirá Movimientos.`,
       textoConfirmar: "Enviar solicitud",
       tono: "success",
       confirmar: enviarSolicitud,
@@ -270,11 +270,6 @@ export default function SolicitudCliente({ usuario }) {
           <p>Agrega tus IDs o cuentas y elige cómo realizarás el pago.</p>
         </div>
       </header>
-      {aviso && (
-        <p className="requests-notice" role="status">
-          {aviso}
-        </p>
-      )}
       {error && (
         <p className="requests-error" role="alert">
           {error}

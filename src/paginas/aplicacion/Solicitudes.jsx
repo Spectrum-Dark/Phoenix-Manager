@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { sileo } from "sileo";
 import {
   Check,
   ChevronLeft,
@@ -77,7 +78,7 @@ export default function Solicitudes({ usuario }) {
 
   // Esta bandeja contiene únicamente lo que aún requiere una decisión.
   const solicitudesPendientes = useMemo(
-    () => solicitudes.filter((solicitud) => solicitud.estado === "En espera"),
+    () => solicitudes.filter((solicitud) => ["En espera", "Procesando"].includes(solicitud.estado)),
     [solicitudes],
   );
 
@@ -95,9 +96,8 @@ export default function Solicitudes({ usuario }) {
   const inicio = visibles.length ? (paginaActual - 1) * TAMANO_PAGINA : 0;
   const fin = Math.min(inicio + TAMANO_PAGINA, visibles.length);
   const solicitudesPagina = visibles.slice(inicio, fin);
-  const clientesPendientes = new Set(
-    solicitudesPendientes.map((item) => item.clienteUsuario),
-  ).size;
+  const solicitudesEnEspera = solicitudesPendientes.filter((item) => item.estado === "En espera").length;
+  const solicitudesProcesando = solicitudesPendientes.filter((item) => item.estado === "Procesando").length;
   const idsPendientes = solicitudesPendientes.reduce(
     (total, item) => total + item.destinos.length,
     0,
@@ -111,6 +111,8 @@ export default function Solicitudes({ usuario }) {
     setError("");
     try {
       await actualizarEstadoSolicitud(solicitud, estado);
+      if (estado === "Procesando") sileo.info({ title: "Recarga en proceso", description: `La solicitud de @${solicitud.clienteUsuario} está en curso.` });
+      if (estado === "Completado") sileo.success({ title: "Recarga completada", description: `La solicitud de @${solicitud.clienteUsuario} se marcó como completada.` });
       setAviso(
         `La solicitud de @${solicitud.clienteUsuario} ahora está ${estado.toLocaleLowerCase()}.`,
       );
@@ -125,26 +127,21 @@ export default function Solicitudes({ usuario }) {
 
   // Pide validación antes de modificar el estado de una solicitud recibida.
   function pedirCambioEstado(solicitud, estado) {
-    const nombres = {
-      Confirmada: "aprobar",
-      Rechazada: "rechazar",
-      "En espera": "poner en espera",
-    };
     setConfirmacionEstado({
-      titulo: `¿Quieres ${nombres[estado]} esta solicitud?`,
+      titulo: estado === "Procesando" ? "¿Iniciar esta recarga?" : estado === "Completado" ? "¿Marcar esta recarga como completada?" : "¿Rechazar esta solicitud?",
       descripcion: `Solicitud de ${solicitud.clienteNombre} (@${solicitud.clienteUsuario}) · ${solicitud.juego}. El estado cambiará a «${estado}».`,
       textoConfirmar:
-        estado === "Confirmada"
-          ? "Aprobar solicitud"
+        estado === "Procesando"
+          ? "Iniciar recarga"
+          : estado === "Completado"
+          ? "Marcar completada"
           : estado === "Rechazada"
             ? "Rechazar solicitud"
-            : "Poner en espera",
+            : "Guardar estado",
       tono:
         estado === "Rechazada"
           ? "danger"
-          : estado === "En espera"
-            ? "warning"
-            : "success",
+          : estado === "Procesando" ? "normal" : "success",
       confirmar: () => cambiarEstado(solicitud, estado),
     });
   }
@@ -168,28 +165,28 @@ export default function Solicitudes({ usuario }) {
         <div>
           <RotuloModulo icono={ClipboardList}>SOLICITUDES</RotuloModulo>
           <h1 id="requests-title">Solicitudes</h1>
-          <p>Revisa los pedidos que todavía esperan una decisión.</p>
+          <p>Revisa las solicitudes en espera y las recargas que estás procesando.</p>
         </div>
         <span className="requests-total">
           <UsersRound size={17} />
           {solicitudesPendientes.length}{" "}
-          {solicitudesPendientes.length === 1 ? "pendiente" : "pendientes"}
+          {solicitudesPendientes.length === 1 ? "activa" : "activas"}
         </span>
       </header>
 
       <div className="requests-stats" aria-label="Resumen de solicitudes">
         {[
           {
-            nombre: "Por revisar",
-            valor: solicitudesPendientes.length,
+            nombre: "En espera",
+            valor: solicitudesEnEspera,
             icono: Clock3,
             clase: "is-pending tono-ambar",
           },
           {
-            nombre: "Clientes en espera",
-            valor: clientesPendientes,
-            icono: UsersRound,
-            clase: "tono-morado",
+            nombre: "Procesando",
+            valor: solicitudesProcesando,
+            icono: Clock3,
+            clase: "is-processing tono-azul",
           },
           {
             nombre: "IDs incluidos",
@@ -242,7 +239,7 @@ export default function Solicitudes({ usuario }) {
         <div className="requests-grid" aria-live="polite">
           {solicitudesPagina.map((solicitud) => {
             const clave = `${solicitud.clienteUsuario}-${solicitud.id}`;
-            const estadoClase = "is-pending";
+            const estadoClase = solicitud.estado === "Procesando" ? "is-processing" : "is-pending";
             const fecha = solicitud.creadaEn
               ? new Date(solicitud.creadaEn).toLocaleDateString("es-NI", {
                   day: "numeric",
@@ -308,27 +305,23 @@ export default function Solicitudes({ usuario }) {
                 >
                   <button
                     type="button"
-                    className={`request-state-button request-approve-button ${solicitud.estado === "Confirmada" ? "is-current" : ""}`}
-                    aria-pressed={solicitud.estado === "Confirmada"}
-                    disabled={
-                      Boolean(actualizando) || solicitud.estado === "Confirmada"
-                    }
-                    onClick={() => pedirCambioEstado(solicitud, "Confirmada")}
+                    className={`request-state-button request-process-button ${solicitud.estado === "Procesando" ? "request-complete-button" : ""}`}
+                    aria-busy={actualizando === clave}
+                    disabled={Boolean(actualizando) || solicitud.estado === "Completado"}
+                    onClick={() => pedirCambioEstado(solicitud, solicitud.estado === "En espera" ? "Procesando" : "Completado")}
                   >
                     <Check size={15} />
-                    <span>Aprobar</span>
+                    <span>{actualizando === clave ? "Guardando…" : solicitud.estado === "En espera" ? "Iniciar recarga" : "Completar"}</span>
                   </button>
                   <button
                     type="button"
                     className={`request-state-button request-reject-button ${solicitud.estado === "Rechazada" ? "is-current" : ""}`}
                     aria-pressed={solicitud.estado === "Rechazada"}
-                    disabled={
-                      Boolean(actualizando) || solicitud.estado === "Rechazada"
-                    }
+                    disabled={Boolean(actualizando) || solicitud.estado === "Rechazada" || solicitud.estado === "Completado"}
                     onClick={() => pedirCambioEstado(solicitud, "Rechazada")}
                   >
                     <X size={15} />
-                    <span>Rechazar</span>
+                    <span>{solicitud.estado === "Rechazada" ? "Rechazada" : "Rechazar"}</span>
                   </button>
                 </footer>
               </article>
@@ -349,7 +342,7 @@ export default function Solicitudes({ usuario }) {
             {solicitudesPendientes.length
               ? "Prueba otra búsqueda."
               : solicitudes.length
-                ? "Las solicitudes aprobadas y rechazadas ahora están en Movimientos."
+                ? "Las solicitudes completadas y rechazadas ahora están en Movimientos."
                 : "Las solicitudes nuevas aparecerán aquí."}
           </p>
         </div>

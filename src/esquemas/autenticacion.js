@@ -15,7 +15,8 @@ export function validarAcceso(datos) {
 // Revisa los datos del registro antes de llamar al servicio de Realtime Database.
 export function validarRegistro(datos) {
   const errores = {}
-  if (datos.nombre.trim().length < 3) errores.nombre = 'Escribe tu nombre completo.'
+  const partesNombre = datos.nombre.trim().split(/\s+/).filter(Boolean)
+  if (partesNombre.length < 2) errores.nombre = 'Escribe tu nombre y al menos un apellido.'
   if (!/^[a-zA-Z0-9_.]{4,20}$/.test(datos.usuario.trim())) errores.usuario = 'Usa entre 4 y 20 letras, números, puntos o guiones bajos.'
   if (datos.contrasena.length < 8) errores.contrasena = 'Usa al menos 8 caracteres.'
   else if (new TextEncoder().encode(datos.contrasena).length > 72) errores.contrasena = 'La contraseña supera el límite permitido.'

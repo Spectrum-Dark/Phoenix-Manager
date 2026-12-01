@@ -1,4 +1,4 @@
-import { ArrowDownLeft, CircleDollarSign, ClipboardList, Gamepad2, History, LayoutDashboard, UsersRound } from 'lucide-react'
+import { ArrowDownLeft, CircleDollarSign, ClipboardList, Gamepad2, History, LayoutDashboard, LifeBuoy, UsersRound, FlaskConical } from 'lucide-react'
 
 // Definición única de navegación que puede crecer con futuras vistas del negocio.
 export const navegacion = [
@@ -7,6 +7,8 @@ export const navegacion = [
   { etiqueta: 'Juegos', ruta: '/app/juegos', icono: Gamepad2 },
   { etiqueta: 'Solicitudes', ruta: '/app/solicitudes', icono: ClipboardList },
   { etiqueta: 'Movimientos', ruta: '/app/movimientos', icono: History },
+  { etiqueta: 'Testing', ruta: '/app/testing', icono: FlaskConical, soloAdmin: true },
+  { etiqueta: 'Soporte', ruta: '/app/soporte', icono: LifeBuoy, soloCliente: true },
 ]
 
 // Datos demostrativos para poblar el panel antes de conectar la base Firebase.

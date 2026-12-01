@@ -132,7 +132,7 @@ export function calcularCorteFinancieroDiario(solicitudes, tasa) {
   const fecha = fechaFinancieraManagua()
   const ventas = solicitudes
     // Excluye el historial de otros días antes de ejecutar los cálculos costosos por juego.
-    .filter((solicitud) => solicitud.estado === 'Confirmada'
+    .filter((solicitud) => ['Completado', 'Confirmada'].includes(solicitud.estado)
       && fechaFinancieraManagua(Number(solicitud.confirmadaEn || solicitud.creadaEn) || 0) === fecha)
     .map((solicitud) => ({ solicitud, venta: formarVentaDiaria(solicitud, tasa.rate) }))
   const ingresoTotal = ventas.reduce((total, item) => total + item.venta.saleNIO, 0)

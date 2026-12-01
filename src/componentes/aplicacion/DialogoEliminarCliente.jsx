@@ -17,7 +17,7 @@ export default function DialogoEliminarCliente({ cliente, ocupado, error, alConf
       <span className="delete-dialog-icon"><AlertTriangle size={22} /></span>
       <p className="dialog-eyebrow">Acción permanente</p>
       <h1 id="delete-title">Eliminar cliente</h1>
-      <p id="delete-description" className="dialog-copy">{ocupado ? 'Estamos eliminando la cuenta. Espera a que termine el proceso.' : 'Se eliminarán el perfil, los accesos guardados y las solicitudes pendientes. Las recargas aprobadas se conservarán sin datos personales para mantener los totales del Dashboard.'}</p>
+      <p id="delete-description" className="dialog-copy">{ocupado ? 'Estamos eliminando la cuenta. Espera a que termine el proceso.' : 'Se eliminarán el perfil, los accesos guardados y las solicitudes no completadas. Las recargas completadas se conservarán sin datos personales para mantener los totales del Dashboard.'}</p>
       <div className="dialog-client"><strong>{cliente.nombre || 'Sin nombre'}</strong><span>@{cliente.usuario} · ID {cliente.userId || '—'}</span></div>
       {error && <p className="client-error" role="alert">{error}</p>}
       <div className="dialog-actions">

@@ -14,8 +14,14 @@ export default function DialogoRestablecerContrasenaCliente({ cliente, alCerrar,
   useEffect(() => {
     if (cliente && referencia.current && !referencia.current.open) referencia.current.showModal()
     if (!cliente && referencia.current?.open) referencia.current.close()
-    if (cliente) { setContrasena(''); setConfirmacion(''); setError('') }
   }, [cliente])
+
+  function limpiarAlCerrar() {
+    setContrasena('')
+    setConfirmacion('')
+    setError('')
+    alCerrar()
+  }
 
   async function guardar(evento) {
     evento.preventDefault()
@@ -35,7 +41,7 @@ export default function DialogoRestablecerContrasenaCliente({ cliente, alCerrar,
     }
   }
 
-  return <dialog ref={referencia} className="confirm-dialog" aria-labelledby="reset-client-password-title" aria-describedby="reset-client-password-description" onClose={alCerrar} onCancel={(evento) => { if (guardando) evento.preventDefault() }}>
+  return <dialog ref={referencia} className="confirm-dialog" aria-labelledby="reset-client-password-title" aria-describedby="reset-client-password-description" onClose={limpiarAlCerrar} onCancel={(evento) => { if (guardando) evento.preventDefault() }}>
     {cliente && <form className="confirm-dialog-content client-password-reset" onSubmit={guardar}>
       <span className="confirm-dialog-icon"><KeyRound size={21} /></span>
       <p className="dialog-eyebrow">Acceso del cliente</p>

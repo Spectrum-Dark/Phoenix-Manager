@@ -3,14 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import MarcoAutenticacion from '../../componentes/autenticacion/MarcoAutenticacion.jsx'
 import Campo from '../../componentes/interfaz/Campo.jsx'
 import Boton from '../../componentes/interfaz/Boton.jsx'
-import { useAuth } from '../../contexto/useAuth.js'
+import { sileo } from 'sileo'
 import { limpiarUsuario, validarRegistro } from '../../esquemas/autenticacion.js'
 import { registrarCuenta } from '../../servicios/autenticacion.js'
 import DialogoConfirmacion from '../../componentes/aplicacion/DialogoConfirmacion.jsx'
 
 // Captura los datos mínimos y deja la asignación del rol cliente en el servicio.
 export default function Registro() {
-  const { entrar } = useAuth()
   const navegar = useNavigate()
   const [datos, setDatos] = useState({ nombre: '', usuario: '', contrasena: '', confirmarContrasena: '' })
   const [errores, setErrores] = useState({})
@@ -35,7 +34,11 @@ export default function Registro() {
   // Crea el perfil como cliente después de aceptar el diálogo de confirmación.
   async function crearCuenta() {
     setCargando(true)
-    try { entrar(await registrarCuenta(datos)); navegar('/app', { replace: true }) }
+    try {
+      await registrarCuenta(datos)
+      sileo.success({ title: 'Cuenta creada', description: `Ya puedes iniciar sesión como @${datos.usuario}.` })
+      navegar('/login', { replace: true })
+    }
     catch (error) {
       setErrores({ general: error.message })
       throw new Error(error.message, { cause: error })

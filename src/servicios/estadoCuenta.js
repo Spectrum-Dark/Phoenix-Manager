@@ -9,7 +9,17 @@ function claveDeUsuario(usuario) {
 // Vigila el estado de acceso para cerrar sesiones existentes al desactivar una cuenta.
 export function observarEstadoCuenta(usuario, alCambiar, alFallar) {
   const base = requerirBaseDatos()
-  return onValue(ref(base, `Auth/login/${claveDeUsuario(usuario)}/estado`), (instantanea) => {
-    alCambiar(instantanea.val() === 'activo')
+  const clave = claveDeUsuario(usuario)
+  let activo = false
+  let testing = false
+  let estadoListo = false
+  let testingListo = false
+  const publicar = () => { if (estadoListo && testingListo) alCambiar({ activo, testing }) }
+  const detenerEstado = onValue(ref(base, `Auth/login/${clave}/estado`), (snapshot) => {
+    activo = snapshot.val() === 'activo'; estadoListo = true; publicar()
   }, alFallar)
+  const detenerTesting = onValue(ref(base, `Auth/login/${clave}/testing`), (snapshot) => {
+    testing = snapshot.val() === true; testingListo = true; publicar()
+  }, alFallar)
+  return () => { detenerEstado(); detenerTesting() }
 }
