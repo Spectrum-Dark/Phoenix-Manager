@@ -53,8 +53,8 @@ export default function Registro() {
     <form className="auth-form" onSubmit={enviar} noValidate>
       <Campo etiqueta="Nombre completo" nombre="nombre" autoComplete="name" placeholder="Tu nombre" value={datos.nombre} onChange={cambiar} error={errores.nombre} required />
       <Campo etiqueta="Nombre de usuario" nombre="usuario" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Elige un usuario" value={datos.usuario} onChange={cambiar} error={errores.usuario} required />
-      <Campo etiqueta="Contraseña" nombre="contrasena" type="password" autoComplete="new-password" placeholder="Al menos 8 caracteres" value={datos.contrasena} onChange={cambiar} error={errores.contrasena} required />
-      <Campo etiqueta="Confirmar contraseña" nombre="confirmarContrasena" type="password" autoComplete="new-password" placeholder="Escribe tu contraseña otra vez" value={datos.confirmarContrasena} onChange={cambiar} error={errores.confirmarContrasena} required />
+      <Campo etiqueta="Contraseña" nombre="contrasena" type="password" permitirMostrar autoComplete="new-password" placeholder="Al menos 8 caracteres" value={datos.contrasena} onChange={cambiar} error={errores.contrasena} required />
+      <Campo etiqueta="Confirmar contraseña" nombre="confirmarContrasena" type="password" permitirMostrar autoComplete="new-password" placeholder="Escribe tu contraseña otra vez" value={datos.confirmarContrasena} onChange={cambiar} error={errores.confirmarContrasena} required />
       {errores.general && <p className="form-notice" role="alert">{errores.general}</p>}
       <Boton type="submit" disabled={cargando}>{cargando ? 'Creando cuenta…' : 'Crear cuenta'}</Boton>
       <p className="auth-switch">¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link></p>

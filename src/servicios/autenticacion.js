@@ -127,3 +127,24 @@ export async function cambiarContrasena({ usuario, contrasenaActual, nuevaContra
   }
   if (!resultado.committed) throw new Error('La credencial cambió mientras se procesaba. Vuelve a intentarlo.')
 }
+
+// Permite al administrador asignar una contraseña nueva sin conocer la anterior.
+export async function restablecerContrasenaCliente({ usuario, nuevaContrasena }) {
+  if (!usuario || !nuevaContrasena) throw new Error('Escribe la nueva contraseña.')
+  if (nuevaContrasena.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.')
+  if (new TextEncoder().encode(nuevaContrasena).length > 72) throw new Error('La contraseña supera el límite permitido por el cifrado.')
+
+  const base = requerirBaseDatos()
+  const nodoCredencial = ref(base, `Auth/login/${claveDeUsuario(usuario)}`)
+  const hashNuevo = await bcrypt.hash(nuevaContrasena, 12)
+  let resultado
+  try {
+    resultado = await runTransaction(nodoCredencial, (valorActual) => {
+      if (!valorActual || valorActual.rol !== 'client') return undefined
+      return { ...valorActual, contrasena: hashNuevo }
+    }, { applyLocally: false })
+  } catch (error) {
+    throw traducirError(error)
+  }
+  if (!resultado.committed) throw new Error('No se encontró la credencial de este cliente.')
+}

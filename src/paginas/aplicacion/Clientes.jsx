@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Search, ToggleLeft, ToggleRight, Trash2, UsersRound } from 'lucide-react'
+import { ChevronLeft, ChevronRight, KeyRound, Search, ToggleLeft, ToggleRight, Trash2, UsersRound } from 'lucide-react'
 import DialogoEliminarCliente from '../../componentes/aplicacion/DialogoEliminarCliente.jsx'
+import DialogoRestablecerContrasenaCliente from '../../componentes/aplicacion/DialogoRestablecerContrasenaCliente.jsx'
 import DialogoConfirmacion from '../../componentes/aplicacion/DialogoConfirmacion.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
 import { actualizarEstadoCliente, eliminarCliente, observarClientes } from '../../servicios/clientes.js'
@@ -17,6 +18,8 @@ export default function Clientes() {
   const [pagina, setPagina] = useState(1)
   const [usuarioOcupado, setUsuarioOcupado] = useState('')
   const [clienteAEliminar, setClienteAEliminar] = useState(null)
+  const [clienteContrasena, setClienteContrasena] = useState(null)
+  const [avisoContrasena, setAvisoContrasena] = useState('')
   const [confirmacionEstado, setConfirmacionEstado] = useState(null)
   const [errorEliminar, setErrorEliminar] = useState('')
 
@@ -94,6 +97,7 @@ export default function Clientes() {
       <article><span>Cuentas activas</span><strong>{activos}</strong></article>
       <article><span>Cuentas inactivas</span><strong>{inactivos}</strong></article>
     </div>
+    {avisoContrasena && <p className="client-password-notice" role="status">{avisoContrasena}</p>}
 
     <div className="client-toolbar">
       <label className="client-search"><Search size={17} /><span className="sr-only">Buscar clientes</span><input type="search" value={busqueda} onChange={(evento) => { setBusqueda(evento.target.value); setPagina(1) }} placeholder="Buscar por nombre, usuario o ID" /></label>
@@ -114,6 +118,9 @@ export default function Clientes() {
           </div>
           <div className="client-card-id"><span>ID de cuenta</span><strong>{cliente.userId || '—'}</strong></div>
           <footer className="client-card-actions">
+            <button className="client-action-button" type="button" aria-label={`Cambiar contraseña de ${cliente.nombre || cliente.usuario}`} title="Cambiar contraseña" onClick={() => { setAvisoContrasena(''); setClienteContrasena(cliente) }} disabled={ocupado}>
+              <KeyRound size={17} /><span>Contraseña</span>
+            </button>
             <button className="client-action-button" type="button" aria-label={inactivo ? `Activar cuenta de ${cliente.nombre || cliente.usuario}` : `Desactivar cuenta de ${cliente.nombre || cliente.usuario}`} title={inactivo ? 'Activar cuenta' : 'Desactivar cuenta'} onClick={() => setConfirmacionEstado({
               titulo: inactivo ? '¿Activar esta cuenta?' : '¿Desactivar esta cuenta?',
               descripcion: inactivo ? `@${cliente.usuario} podrá volver a iniciar sesión y sus solicitudes volverán a aparecer.` : `@${cliente.usuario} perderá temporalmente el acceso y sus solicitudes se ocultarán hasta que reactives la cuenta.`,
@@ -139,6 +146,7 @@ export default function Clientes() {
     </nav>}
 
     <DialogoEliminarCliente cliente={clienteAEliminar} ocupado={Boolean(clienteAEliminar && usuarioOcupado === clienteAEliminar.usuario)} error={errorEliminar} alConfirmar={confirmarEliminacion} alCerrar={() => setClienteAEliminar(null)} />
+    <DialogoRestablecerContrasenaCliente cliente={clienteContrasena} alCerrar={() => setClienteContrasena(null)} alCompletar={setAvisoContrasena} />
     <DialogoConfirmacion confirmacion={confirmacionEstado} alCerrar={() => setConfirmacionEstado(null)} />
   </section>
 }

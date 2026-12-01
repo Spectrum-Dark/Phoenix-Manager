@@ -2240,3 +2240,18 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   .client-movement-summary .client-dashboard-status{padding:5px 6px;font-size:9px}
   .client-movement-destinations>div{padding:9px}
 }
+.field-password-input{position:relative;display:flex;align-items:center;min-width:0}
+.field-password-input input{padding-right:52px}
+.field-password-input>button{position:absolute;right:4px;display:grid;width:42px;height:42px;place-items:center;border:0;border-radius:6px;color:#aeb4aa;background:transparent;cursor:pointer}
+.field-password-input>button:hover{color:#f0f1ee;background:#232622}
+.field-password-input>button:focus-visible{outline:2px solid #75e29b;outline-offset:1px}
+.client-password-reset{display:flex;flex-direction:column;gap:14px}
+.client-password-reset .dialog-copy{margin-top:-5px}
+.client-password-reset .field{gap:7px}
+.client-password-reset .field>label{color:#e2e4df;font-size:13px}
+.client-password-reset .field input{height:46px;padding-inline:12px;border-color:#444941;border-radius:7px;background:#111311;color:#f2f3f0;font-size:14px}
+.client-password-reset .field-password-input input{padding-right:52px}
+.client-password-reset .field input:focus{border-color:#68c986;box-shadow:0 0 0 3px #1db9541b}
+.client-password-reset .field-error{font-size:12px}
+.client-password-notice{margin:0;padding:11px 13px;border:1px solid #3a493d;border-radius:7px;color:#a8e9b8;background:#202d23;font-size:13px;line-height:1.45}
+@media(max-width:760px){.client-password-reset .dialog-actions{align-items:stretch;flex-direction:column-reverse}.client-password-reset .dialog-actions .button{width:100%;min-height:46px}}
