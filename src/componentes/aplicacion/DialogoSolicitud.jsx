@@ -24,6 +24,9 @@ export default function DialogoSolicitud({ solicitud, alCerrar, mostrarCalculos 
   if (!solicitud) return null
   const esFreeFire = solicitud.juego.toLocaleLowerCase().includes('free fire')
   const esRoblox = solicitud.juego.toLocaleLowerCase() === 'roblox'
+  const telefonoContacto = esRoblox
+    ? solicitud.contactPhone || solicitud.destinos.find((destino) => destino.phone)?.phone || ''
+    : ''
   const fecha = solicitud.creadaEn ? new Date(solicitud.creadaEn).toLocaleString('es-NI', { dateStyle: 'medium', timeStyle: 'short' }) : 'Fecha no disponible'
 
   // Copia únicamente el identificador de la fila seleccionada.
@@ -53,6 +56,7 @@ export default function DialogoSolicitud({ solicitud, alCerrar, mostrarCalculos 
         <div><dt>Estado</dt><dd>{solicitud.estado}</dd></div>
         <div><dt>Fecha</dt><dd>{fecha}</dd></div>
       </dl>
+      {telefonoContacto && <div className="request-roblox-credentials"><div><span>Teléfono de contacto para QR</span><span className="request-roblox-phone"><strong>{telefonoContacto}</strong><button className={`request-copy-button request-copy-phone-button ${datoCopiado === telefonoContacto ? 'is-copied' : ''}`} type="button" onClick={() => copiarDato(telefonoContacto)} aria-label={datoCopiado === telefonoContacto ? 'Teléfono copiado' : `Copiar teléfono ${telefonoContacto}`} title={datoCopiado === telefonoContacto ? 'Teléfono copiado' : 'Copiar teléfono'}>{datoCopiado === telefonoContacto ? <Check size={17} /> : <Copy size={16} />}<span>{datoCopiado === telefonoContacto ? 'Copiado' : 'Copiar'}</span></button></span></div></div>}
       {solicitud.estadoPrevisualizado && <p className="testing-preview-dialog-note">Estado de previsualización: {solicitud.estado}. Estado original: {solicitud.estadoOriginal}.</p>}
 
       <section className="request-ids-section" aria-labelledby="request-ids-title">
