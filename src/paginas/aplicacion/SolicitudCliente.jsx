@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ClipboardList, Gamepad2, Plus, Send, Trash2 } from "lucide-react";
+import { Check, ClipboardList, Copy, Gamepad2, Phone, Plus, QrCode, Send, Trash2 } from "lucide-react";
 import { sileo } from "sileo";
 import RotuloModulo from "../../componentes/aplicacion/RotuloModulo.jsx";
 import DialogoConfirmacion from "../../componentes/aplicacion/DialogoConfirmacion.jsx";
-import { JUEGOS, observarJuegos } from "../../servicios/juegos.js";
+import { JUEGOS, observarJuegos, observarTelefonoRoblox } from "../../servicios/juegos.js";
 import { crearSolicitud } from "../../servicios/crearSolicitud.js";
 import { NIVELES_PASE_FREE_FIRE, resumirPaseFreeFire } from "../../servicios/paseFreeFire.js";
 
@@ -33,11 +33,14 @@ export default function SolicitudCliente({ usuario }) {
   const [origen, setOrigen] = useState("guardado");
   const [registroElegido, setRegistroElegido] = useState("");
   const [identificadorManual, setIdentificadorManual] = useState("");
+  const [nombreCuentaRoblox, setNombreCuentaRoblox] = useState("");
+  const [telefonoRoblox, setTelefonoRoblox] = useState("");
+  const [cargandoTelefonoRoblox, setCargandoTelefonoRoblox] = useState(true);
   const [monto, setMonto] = useState("");
   const [tipoFreeFire, setTipoFreeFire] = useState("diamantes");
   const [nivelesPase, setNivelesPase] = useState([]);
-  const [telefono, setTelefono] = useState("");
   const [metodoPago, setMetodoPago] = useState("");
+  const [cuentaCopiada, setCuentaCopiada] = useState("");
   const [destinos, setDestinos] = useState([]);
   const [confirmacion, setConfirmacion] = useState(null);
   const [error, setError] = useState("");
@@ -54,9 +57,9 @@ export default function SolicitudCliente({ usuario }) {
           if (!activa) return;
           setCatalogo(lista);
           setCargandoCatalogo(false);
-          // Si el cliente todavía no tiene datos para este juego, ofrece el ingreso manual.
-          if (!lista.some((registro) => registro.juego === juego))
-            setOrigen("manual");
+          // Roblox se prepara con nombre de cuenta y teléfono QR guardado en Juegos.
+          if (juego === "Roblox") setOrigen("manual");
+          else if (!lista.some((registro) => registro.juego === juego)) setOrigen("manual");
         },
         () => {
           if (activa) {
@@ -81,6 +84,30 @@ export default function SolicitudCliente({ usuario }) {
     };
   }, [usuario.rol, usuario.usuario, usuario.testing, juego]);
 
+  useEffect(() => {
+    let activa = true;
+    let detener = () => {};
+    try {
+      detener = observarTelefonoRoblox(usuario.usuario, (telefono) => {
+        if (!activa) return;
+        setTelefonoRoblox(telefono);
+        setCargandoTelefonoRoblox(false);
+      }, () => {
+        if (!activa) return;
+        setTelefonoRoblox("");
+        setCargandoTelefonoRoblox(false);
+        setError("No se pudo cargar el teléfono para coordinar códigos QR.");
+      }, usuario.testing);
+    } catch {
+      queueMicrotask(() => {
+        if (!activa) return;
+        setCargandoTelefonoRoblox(false);
+        setError("No se pudo conectar con el teléfono guardado en Juegos.");
+      });
+    }
+    return () => { activa = false; detener(); };
+  }, [usuario.usuario, usuario.testing]);
+
   const opcionJuego = JUEGOS.find((item) => item.nombre === juego);
   const registrosJuego = useMemo(
     () => catalogo.filter((item) => item.juego === juego),
@@ -96,10 +123,17 @@ export default function SolicitudCliente({ usuario }) {
     0,
   );
   const totalDolares = Number((totalCordobas / 50).toFixed(2));
-  const incluyeSolicitudQr =
-    juego === "Roblox" &&
-    destinos.some((destino) => destino.tipoCuenta === "qr");
   const resumenNivelesPase = resumirPaseFreeFire(nivelesPase);
+
+  async function copiarCuentaPago() {
+    try {
+      await navigator.clipboard.writeText(cuentaPago);
+      setCuentaCopiada(metodoPago);
+      window.setTimeout(() => setCuentaCopiada(""), 1800);
+    } catch {
+      setError("No se pudo copiar el número. Puedes seleccionarlo y copiarlo manualmente.");
+    }
+  }
 
   const montoActual = juego === "Free Fire" && tipoFreeFire === "pase"
     ? resumenNivelesPase.precioCordobas ? String(resumenNivelesPase.precioCordobas) : ""
@@ -110,12 +144,13 @@ export default function SolicitudCliente({ usuario }) {
     setJuego(valor);
     setDestinos([]);
     setOrigen(
-      catalogo.some((registro) => registro.juego === valor)
+      valor !== "Roblox" && catalogo.some((registro) => registro.juego === valor)
         ? "guardado"
         : "manual",
     );
     setRegistroElegido("");
     setIdentificadorManual("");
+    setNombreCuentaRoblox("");
     setMonto("");
     setTipoFreeFire("diamantes");
     setNivelesPase([]);
@@ -127,27 +162,20 @@ export default function SolicitudCliente({ usuario }) {
     evento.preventDefault();
     setError("");
     const importe = Number(montoActual);
-    const esSolicitudQr = juego === "Roblox" && origen === "manual";
+    const esSolicitudQr = juego === "Roblox";
     const identificador = esSolicitudQr
-      ? "Solicitud de QR"
+      ? nombreCuentaRoblox.trim()
       : origen === "guardado"
         ? registroActual?.tipoDato === "cuenta"
-          ? registroActual.usuarioRoblox
-          : registroActual?.idJugador
+          ? "Cuenta Roblox"
+          : registroActual?.tipoDato === "qr" ? "Solicitud de QR" : registroActual?.idJugador
         : identificadorManual.trim();
-    if (
-      !identificador ||
-      (esSolicitudQr && identificadorManual !== "Solicitud de QR")
-    ) {
-      setError(
-        origen === "guardado"
-          ? "Selecciona una cuenta guardada."
-          : "Selecciona la solicitud de QR.",
-      );
+    if (!identificador) {
+      setError(esSolicitudQr ? "Escribe el nombre de la cuenta Roblox." : origen === "guardado" ? "Selecciona un ID guardado." : "Escribe el ID del jugador.");
       return;
     }
-    if (esSolicitudQr && !telefono.trim()) {
-      setError("Escribe el teléfono para coordinar la solicitud de QR.");
+    if (esSolicitudQr && !telefonoRoblox) {
+      setError("Agrega primero un teléfono en Juegos para coordinar el envío del código QR.");
       return;
     }
     if (!Number.isFinite(importe) || importe <= 0) {
@@ -186,17 +214,14 @@ export default function SolicitudCliente({ usuario }) {
           : registroActual?.tipoDato === "cuenta"
             ? "guardada"
             : origen,
-        ...(juego === "Roblox" && registroActual?.tipoDato === "cuenta"
-          ? {
-              usuarioRoblox: registroActual.usuarioRoblox,
-              contrasenaRoblox: registroActual.contrasenaRoblox,
-            }
+        ...(esSolicitudQr
+          ? { telefono: telefonoRoblox }
           : {}),
-        ...(esSolicitudQr ? { telefono: telefono.trim() } : {}),
       },
     ]);
     setRegistroElegido("");
     setIdentificadorManual("");
+    setNombreCuentaRoblox("");
     setMonto("");
     setNivelesPase([]);
   }
@@ -212,11 +237,9 @@ export default function SolicitudCliente({ usuario }) {
         totalCordobas,
         metodoPago,
         cuentaPago,
-        telefono: incluyeSolicitudQr ? telefono.trim() : "",
       });
       if (!usuario.testing) sileo.success({ title: "Solicitud enviada", description: "Abriendo Movimientos para que puedas seguir su estado." });
       setDestinos([]);
-      setTelefono("");
       setMetodoPago("");
       setConfirmacion(null);
       window.setTimeout(() => navegar("/app/movimientos"), 0);
@@ -237,12 +260,6 @@ export default function SolicitudCliente({ usuario }) {
     setError("");
     if (!destinos.length) {
       setError("Agrega al menos un ID o cuenta.");
-      return;
-    }
-    if (incluyeSolicitudQr && !telefono.trim()) {
-      setError(
-        "Escribe un número de teléfono para contactarte por la solicitud de QR.",
-      );
       return;
     }
     if (!metodoPago) {
@@ -276,30 +293,26 @@ export default function SolicitudCliente({ usuario }) {
         </p>
       )}
 
-      <form className="client-request-layout" onSubmit={prepararEnvio}>
+      <form className="client-request-layout" aria-labelledby="client-request-title" onSubmit={prepararEnvio}>
         <div className="client-request-main">
           <section className="panel-card client-request-section">
             <header>
               <span className="client-request-step">1</span>
               <div>
-                <h2>Juego y destinos</h2>
-                <p>Una solicitud puede incluir varios jugadores.</p>
+                <h2>¿Qué quieres recargar?</h2>
+                <p>Elige un juego y agrega uno o más IDs o cuentas.</p>
               </div>
             </header>
-            <label className="game-field">
-              Juego
-              <select
-                value={juego}
-                onChange={(evento) => cambiarJuego(evento.target.value)}
-              >
-                {JUEGOS.map((item) => (
-                  <option key={item.carpeta} value={item.nombre}>
-                    {item.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div
+            <fieldset className="game-field client-request-games">
+              <legend>Juego</legend>
+              <div>
+                {JUEGOS.map((item) => <label key={item.carpeta} className={juego === item.nombre ? "is-selected" : ""}>
+                  <input type="radio" name="juego" value={item.nombre} checked={juego === item.nombre} onChange={() => cambiarJuego(item.nombre)} />
+                  <span><strong>{item.nombre}</strong><small>{item.nombre === "Roblox" ? "Recarga por código QR" : item.nombre === "Free Fire" ? "Diamantes o pase" : "ID de jugador"}</small></span>
+                </label>)}
+              </div>
+            </fieldset>
+            {registrosJuego.length > 0 && juego !== "Roblox" && <div
               className="client-request-origin"
               role="group"
               aria-label="Origen del ID o cuenta"
@@ -312,7 +325,7 @@ export default function SolicitudCliente({ usuario }) {
                   setRegistroElegido("");
                 }}
               >
-                Mis datos guardados
+                Usar dato guardado
               </button>
               <button
                 type="button"
@@ -322,30 +335,36 @@ export default function SolicitudCliente({ usuario }) {
                   setRegistroElegido("");
                 }}
               >
-                Ingresar manualmente
+                Ingresar otro dato
               </button>
-            </div>
+            </div>}
             <div className="client-request-add-grid">
-              {juego === "Roblox" && origen === "manual" ? (
-                <label className="game-field">
-                  Tipo de solicitud
-                  <select
-                    value={identificadorManual}
-                    onChange={(evento) =>
-                      setIdentificadorManual(evento.target.value)
-                    }
-                  >
-                    <option value="">Selecciona el tipo</option>
-                    <option value="Solicitud de QR">Solicitud de QR</option>
-                  </select>
-                </label>
+              {juego === "Roblox" ? (
+                <article className="client-request-qr-info" aria-labelledby="roblox-qr-card-title">
+                  <header className="request-qr-card-header">
+                    <span className="request-qr-icon"><QrCode size={19} aria-hidden="true" /></span>
+                    <div><h3 id="roblox-qr-card-title">Recarga Roblox por QR</h3><p>Sin compartir la contraseña de tu cuenta.</p></div>
+                  </header>
+                  <div className="request-qr-phone-line">
+                    {cargandoTelefonoRoblox ? <small>Cargando teléfono…</small> : telefonoRoblox ? <><Phone size={15} aria-hidden="true" /><span>Contacto para el QR</span><strong>{telefonoRoblox}</strong></> : <><span>Agrega un teléfono en Juegos</span><button type="button" className="request-qr-add-phone" onClick={() => navegar("/app/juegos")}>Ir a Juegos</button></>}
+                  </div>
+                  <div className="request-qr-fields">
+                    <label className="game-field">Nombre de la cuenta
+                      <input type="text" value={nombreCuentaRoblox} name="nombre-cuenta-roblox" onChange={(evento) => setNombreCuentaRoblox(evento.target.value)} autoComplete="off" placeholder="Nombre de Roblox" />
+                    </label>
+                    <label className="game-field">Monto en córdobas
+                      <span className="request-qr-amount-row"><input type="number" inputMode="decimal" min="1" step="0.01" value={montoActual} name="monto-cordobas-roblox" onChange={(evento) => setMonto(evento.target.value)} placeholder="450" /><small className="request-qr-usd-equivalent">{monto && Number(monto) > 0 ? `≈ ${formatoUsd.format(Number((Number(monto) / 50).toFixed(2)))}` : "USD"}</small></span>
+                    </label>
+                  </div>
+                </article>
               ) : origen === "guardado" ? (
                 <label className="game-field">
                   {opcionJuego?.tipoDato === "cuenta"
-                    ? "Cuenta de Roblox"
+                    ? "Dato de Roblox guardado"
                     : "ID guardado"}
                   <select
                     value={registroElegido}
+                    name="dato-guardado"
                     onChange={(evento) =>
                       setRegistroElegido(evento.target.value)
                     }
@@ -360,8 +379,10 @@ export default function SolicitudCliente({ usuario }) {
                     </option>
                     {registrosJuego.map((registro) => (
                       <option key={registro.id} value={registro.id} disabled={registro.cacheIncompleto}>
-                        {registro.tipoDato === "cuenta"
-                          ? `${registro.usuarioRoblox}${registro.cacheIncompleto ? " · sincronizando" : ""}`
+                        {registro.tipoDato === "qr"
+                          ? `Código QR · ${registro.telefonoContacto || 'sin teléfono'}${registro.cacheIncompleto ? " · sincronizando" : ""}`
+                          : registro.tipoDato === "cuenta"
+                          ? `Cuenta Roblox${registro.cacheIncompleto ? " · sincronizando" : ""}`
                           : registro.idJugador}
                       </option>
                     ))}
@@ -372,6 +393,7 @@ export default function SolicitudCliente({ usuario }) {
                   ID del jugador
                   <input
                     value={identificadorManual}
+                    name="id-jugador"
                     onChange={(evento) =>
                       setIdentificadorManual(evento.target.value)
                     }
@@ -381,7 +403,7 @@ export default function SolicitudCliente({ usuario }) {
                   />
                 </label>
               )}
-              <label className="game-field">
+              {juego !== "Roblox" && <label className="game-field">
                 Monto en córdobas
                 <input
                   type="number"
@@ -389,6 +411,7 @@ export default function SolicitudCliente({ usuario }) {
                   min="1"
                   step="0.01"
                   value={montoActual}
+                  name="monto-cordobas"
                   onChange={(evento) => setMonto(evento.target.value)}
                   readOnly={juego === "Free Fire" && tipoFreeFire === "pase"}
                   placeholder="Ej. 450"
@@ -400,7 +423,7 @@ export default function SolicitudCliente({ usuario }) {
                     ? `Equivale a ${formatoUsd.format(Number((Number(monto) / 50).toFixed(2)))}`
                     : "Cambio: 1 USD = 50 córdobas"}
                 </small>
-              </label>
+              </label>}
               {juego === "Free Fire" && <fieldset className="game-field client-request-pass-types">
                 <legend>Tipo de recarga</legend>
                 <div>
@@ -416,27 +439,12 @@ export default function SolicitudCliente({ usuario }) {
                 </label>)}</div>
                 {nivelesPase.length > 0 && <small className="client-request-level-summary">{nivelesPase.length} {nivelesPase.length === 1 ? "nivel" : "niveles"} · {resumenNivelesPase.diamantes} diamantes · Total {formatoNio.format(resumenNivelesPase.precioCordobas)}</small>}
               </fieldset>}
-              {juego === "Roblox" && origen === "manual" && (
-                <label className="game-field client-request-phone">
-                  Teléfono para contactarte
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    value={telefono}
-                    onChange={(evento) => setTelefono(evento.target.value)}
-                    placeholder="Ej. +505 8888 8888"
-                  />
-                  <small>
-                    Te contactaremos para coordinar la solicitud del QR.
-                  </small>
-                </label>
-              )}
             </div>
             <button
               className="button button-outline client-request-add"
               type="button"
               onClick={(evento) => agregarDestino(evento)}
+              disabled={juego === "Roblox" && (cargandoTelefonoRoblox || !telefonoRoblox)}
             >
               <Plus size={17} />
               Agregar destino
@@ -485,45 +493,32 @@ export default function SolicitudCliente({ usuario }) {
               <span className="client-request-step">2</span>
               <div>
                 <h2>Pago</h2>
-                <p>Selecciona el destino de tu transferencia.</p>
+                <p>Elige cómo pagarás. Te mostramos los datos aquí.</p>
               </div>
             </header>
-            <label className="game-field">
-              Método de pago
-              <select
-                value={metodoPago}
-                onChange={(evento) => setMetodoPago(evento.target.value)}
-              >
-                <option value="">Selecciona un método</option>
-                {PAGOS.map((pago) => (
-                  <option key={pago.nombre} value={pago.nombre}>
-                    {pago.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {metodoPago && (
-              <div className="client-payment-account">
-                {metodoPago === "Efectivo" ? (
-                  <>
-                    <strong>Efectivo</strong>
-                    <span>
-                      Coordina la entrega del pago con el administrador.
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span>Titular de la cuenta</span>
-                    <strong className="client-payment-holder">
-                      {TITULAR_CUENTAS}
-                    </strong>
-                    <span>Deposita o transfiere a</span>
-                    <strong>{cuentaPago}</strong>
-                    <small>{metodoPago}</small>
-                  </>
-                )}
+            <fieldset className="game-field client-request-payments">
+              <legend>Método de pago</legend>
+              <div>
+                {PAGOS.map((pago) => <label key={pago.nombre} className={metodoPago === pago.nombre ? "is-selected" : ""}>
+                  <input type="radio" name="metodo-pago" value={pago.nombre} checked={metodoPago === pago.nombre} onChange={() => { setMetodoPago(pago.nombre); setCuentaCopiada(""); }} />
+                  <span><strong>{pago.nombre}</strong>{pago.cuenta ? <small>{pago.cuenta}</small> : <small>Coordina la entrega con el administrador</small>}</span>
+                </label>)}
               </div>
-            )}
+              {metodoPago && metodoPago !== "Efectivo" && <div className="client-payment-account">
+                <div className="client-payment-detail">
+                  <span>Titular</span>
+                  <strong className="client-payment-holder">{TITULAR_CUENTAS}</strong>
+                </div>
+                <div className="client-request-copy-account">
+                  <span>Cuenta {metodoPago}</span>
+                  <strong>{cuentaPago}</strong>
+                  <button className="client-request-copy-icon" type="button" onClick={copiarCuentaPago} aria-label={cuentaCopiada === metodoPago ? "Número de cuenta copiado" : `Copiar número de cuenta de ${metodoPago}`} title={cuentaCopiada === metodoPago ? "Cuenta copiada" : "Copiar cuenta"}>
+                    {cuentaCopiada === metodoPago ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                  </button>
+                  <span className="sr-only" role="status" aria-live="polite">{cuentaCopiada === metodoPago ? "Cuenta copiada" : ""}</span>
+                </div>
+              </div>}
+            </fieldset>
             <div className="client-request-total">
               <div>
                 <span>Total en córdobas</span>
@@ -537,13 +532,17 @@ export default function SolicitudCliente({ usuario }) {
             <button
               className="button button-primary client-request-submit"
               type="submit"
-              disabled={enviando || destinos.length === 0 || !metodoPago}
+              disabled={enviando}
             >
               <Send size={18} />
-              Enviar solicitud
+              {enviando ? "Enviando…" : destinos.length > 0 && metodoPago ? "Revisar y enviar" : "Continuar"}
             </button>
             <p className="client-request-note">
-              El administrador revisará tu solicitud y confirmará el pago.
+              {destinos.length === 0
+                ? "Selecciona tu juego, ID y monto; luego pulsa Agregar destino."
+                : !metodoPago
+                  ? `${destinos.length} ${destinos.length === 1 ? "destino agregado" : "destinos agregados"}. Elige el método de pago para seguir.`
+                  : "Revisa el resumen antes de confirmar. El administrador validará el pago."}
             </p>
           </section>
         </aside>

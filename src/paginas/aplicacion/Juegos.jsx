@@ -3,16 +3,13 @@ import { ChevronLeft, ChevronRight, Gamepad2, Pencil, Plus, Search, Trash2 } fro
 import DialogoEliminarJuego from '../../componentes/aplicacion/DialogoEliminarJuego.jsx'
 import DialogoJuego from '../../componentes/aplicacion/DialogoJuego.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
-import { actualizarDatoJuego, crearDatoJuego, eliminarDatoJuego, JUEGOS, observarJuegos } from '../../servicios/juegos.js'
+import { actualizarDatoJuego, crearDatoJuego, eliminarDatoJuego, guardarTelefonoRoblox, JUEGOS, observarJuegos, observarTelefonoRoblox } from '../../servicios/juegos.js'
 
 const TAMANO_PAGINA = 10
 
 // Muestra los IDs o credenciales guardados en la cuenta actual.
 function DatosDelJuego({ registro }) {
-  if (registro.tipoDato === 'cuenta') return <>
-    <div><span>Usuario de Roblox</span><strong>{registro.usuarioRoblox || 'Sin usuario'}</strong></div>
-    <div><span>Contraseña</span><strong className="service-password" aria-label="Contraseña guardada">••••••••</strong></div>
-  </>
+  if (registro.tipoDato === 'telefono') return <div><span>Teléfono para código QR</span><strong>{registro.telefonoContacto}</strong></div>
   return <div><span>ID del jugador</span><strong className="service-player-id">{registro.idJugador || 'Sin ID'}</strong></div>
 }
 
@@ -30,6 +27,7 @@ export default function Juegos({ usuario }) {
   const [juegoAEliminar, setJuegoAEliminar] = useState(null)
   const [operacion, setOperacion] = useState('')
   const [errorEliminar, setErrorEliminar] = useState('')
+  const [telefonoRoblox, setTelefonoRoblox] = useState('')
 
   // Mantiene esta vista sincronizada con el nodo del usuario autenticado.
   useEffect(() => {
@@ -38,7 +36,7 @@ export default function Juegos({ usuario }) {
     try {
       detener = observarJuegos(usuario.usuario, (lista) => {
         if (!activa) return
-        setRegistros(lista)
+        setRegistros(lista.filter((registro) => ['id', 'telefono'].includes(registro.tipoDato)))
         setCargando(false)
         setError('')
       }, () => {
@@ -56,14 +54,38 @@ export default function Juegos({ usuario }) {
     return () => { activa = false; detener() }
   }, [usuario.rol, usuario.usuario, usuario.testing])
 
+  useEffect(() => {
+    let activa = true
+    let detener = () => {}
+    try {
+      detener = observarTelefonoRoblox(usuario.usuario, (telefono) => {
+        if (!activa) return
+        setTelefonoRoblox(telefono)
+      }, () => {
+        if (!activa) return
+        setError('No se pudo cargar el teléfono de contacto.')
+      }, usuario.testing)
+    } catch {
+      queueMicrotask(() => {
+        if (!activa) return
+        setError('No se pudo conectar con tus datos de contacto.')
+      })
+    }
+    return () => { activa = false; detener() }
+  }, [usuario.usuario, usuario.testing])
+
   // Filtra por nombre, juego e identificador antes de paginar los resultados.
+  const registrosConTelefono = useMemo(() => [
+    ...registros.filter((registro) => registro.tipoDato !== 'telefono'),
+    ...(telefonoRoblox ? [{ id: 'telefono-qr', juego: 'Roblox', carpetaJuego: 'Roblox', coleccion: 'Contact', tipoDato: 'telefono', telefonoContacto: telefonoRoblox }] : []),
+  ], [registros, telefonoRoblox])
   const registrosVisibles = useMemo(() => {
     const consulta = busqueda.trim().toLocaleLowerCase()
-    return registros.filter((registro) => {
-      const contenido = `${registro.juego} ${registro.idJugador} ${registro.usuarioRoblox}`.toLocaleLowerCase()
+    return registrosConTelefono.filter((registro) => {
+      const contenido = `${registro.juego} ${registro.idJugador} ${registro.usuarioRoblox} ${registro.telefonoContacto}`.toLocaleLowerCase()
       return contenido.includes(consulta) && (filtroJuego === 'todos' || registro.juego === filtroJuego)
     })
-  }, [busqueda, filtroJuego, registros])
+  }, [busqueda, filtroJuego, registrosConTelefono])
   const totalPaginas = Math.max(1, Math.ceil(registrosVisibles.length / TAMANO_PAGINA))
   const paginaActual = Math.min(pagina, totalPaginas)
   const inicio = registrosVisibles.length ? (paginaActual - 1) * TAMANO_PAGINA : 0
@@ -71,7 +93,7 @@ export default function Juegos({ usuario }) {
   const registrosDePagina = registrosVisibles.slice(inicio, fin)
   const cantidadesPorJuego = JUEGOS.map((juego) => ({
     ...juego,
-    cantidad: registros.filter((registro) => registro.juego === juego.nombre).length,
+    cantidad: registrosConTelefono.filter((registro) => registro.juego === juego.nombre).length,
   }))
 
   // Agrega o actualiza un dato del juego en el perfil del usuario activo.
@@ -80,9 +102,12 @@ export default function Juegos({ usuario }) {
     setError('')
     setAviso('')
     try {
-      if (juegoEnEdicion) await actualizarDatoJuego(usuario.usuario, juegoEnEdicion, datos, usuario.testing)
+      if (datos.juego === 'Roblox') {
+        await guardarTelefonoRoblox(usuario.usuario, datos.telefonoContacto, usuario.testing)
+        setTelefonoRoblox(datos.telefonoContacto)
+      } else if (juegoEnEdicion) await actualizarDatoJuego(usuario.usuario, juegoEnEdicion, datos, usuario.testing)
       else await crearDatoJuego(usuario.usuario, datos, usuario.testing)
-      setAviso(juegoEnEdicion ? 'Los datos del juego se actualizaron.' : 'El juego se agregó correctamente.')
+      setAviso(datos.juego === 'Roblox' ? 'El teléfono para códigos QR se guardó.' : juegoEnEdicion ? 'Los datos del juego se actualizaron.' : 'El juego se agregó correctamente.')
       setDialogoAbierto(false)
       setJuegoEnEdicion(null)
     } catch (errorGuardar) {
@@ -124,12 +149,12 @@ export default function Juegos({ usuario }) {
 
   return <section className="games-page" aria-labelledby="games-title">
     <header className="games-heading">
-      <div><RotuloModulo icono={Gamepad2}>JUEGOS</RotuloModulo><h1 id="games-title">Juegos</h1><p>Administra los IDs y accesos que usas para las recargas.</p></div>
+      <div><RotuloModulo icono={Gamepad2}>JUEGOS</RotuloModulo><h1 id="games-title">Juegos</h1><p>Administra tus IDs y el teléfono para coordinar recargas por QR.</p></div>
       <button className="button button-primary games-add-button" type="button" onClick={abrirNuevo} disabled={cargando}><Plus size={18} /> Agregar juego</button>
     </header>
 
     <div className="games-stats" aria-label="Resumen de juegos guardados">
-      <article><span>Datos guardados</span><strong>{registros.length}</strong></article>
+      <article><span>Datos guardados</span><strong>{registrosConTelefono.length}</strong></article>
       {cantidadesPorJuego.map((juego) => <article key={juego.carpeta}><span>{juego.nombre}</span><strong>{juego.cantidad}</strong></article>)}
     </div>
 
@@ -145,7 +170,7 @@ export default function Juegos({ usuario }) {
         {registrosDePagina.map((registro) => <article className="game-card service-card" key={`${registro.carpetaJuego}-${registro.id}`}>
           <header className="game-card-header">
             <span className="game-card-icon tono-icono-morado"><Gamepad2 size={22} /></span>
-            <div className="game-card-title service-card-title"><h2>{registro.juego}</h2><span className="game-status">{registro.tipoDato === 'cuenta' ? 'Cuenta guardada' : 'ID guardado'}</span></div>
+          <div className="game-card-title service-card-title"><h2>{registro.juego}</h2><span className="game-status">{registro.tipoDato === 'telefono' ? 'Contacto QR guardado' : 'ID guardado'}</span></div>
           </header>
           <div className="service-card-data"><DatosDelJuego registro={registro} /></div>
           <footer className="game-card-actions service-card-actions">
@@ -162,9 +187,9 @@ export default function Juegos({ usuario }) {
           <button type="button" aria-label="Página siguiente" onClick={() => setPagina(paginaActual + 1)} disabled={paginaActual >= totalPaginas}><ChevronRight size={18} /></button>
         </div>
       </nav>
-    </> : <div className="games-empty"><Gamepad2 size={27} /><strong>{registros.length ? 'No hay coincidencias' : 'Todavía no hay datos de juego'}</strong><p>{registros.length ? 'Prueba otra búsqueda o selecciona otro juego.' : 'Agrega un ID o los datos de una cuenta para comenzar.'}</p>{!registros.length && <button className="button button-primary" type="button" onClick={abrirNuevo}><Plus size={17} /> Agregar juego</button>}</div>}
+    </> : <div className="games-empty"><Gamepad2 size={27} /><strong>{registrosConTelefono.length ? 'No hay coincidencias' : 'Todavía no hay datos de juego'}</strong><p>{registrosConTelefono.length ? 'Prueba otra búsqueda o selecciona otro juego.' : 'Agrega un ID o el teléfono que usarás para coordinar códigos QR.'}</p>{!registrosConTelefono.length && <button className="button button-primary" type="button" onClick={abrirNuevo}><Plus size={17} /> Agregar juego</button>}</div>}
 
-    <DialogoJuego key={`${juegoEnEdicion?.carpetaJuego || 'nuevo'}-${juegoEnEdicion?.id || ''}-${dialogoAbierto}`} abierta={dialogoAbierto} juegoGuardado={juegoEnEdicion} guardando={operacion === 'guardar'} error={error} alGuardar={guardarJuego} alCerrar={() => { setDialogoAbierto(false); setJuegoEnEdicion(null) }} />
+    <DialogoJuego key={`${juegoEnEdicion?.carpetaJuego || 'nuevo'}-${juegoEnEdicion?.id || ''}-${dialogoAbierto}`} abierta={dialogoAbierto} juegoGuardado={juegoEnEdicion} telefonoRobloxGuardado={telefonoRoblox} guardando={operacion === 'guardar'} error={error} alGuardar={guardarJuego} alCerrar={() => { setDialogoAbierto(false); setJuegoEnEdicion(null) }} />
     <DialogoEliminarJuego juego={juegoAEliminar} eliminando={operacion === 'eliminar'} error={errorEliminar} alConfirmar={confirmarEliminacion} alCerrar={() => setJuegoAEliminar(null)} />
   </section>
 }

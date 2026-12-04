@@ -95,33 +95,11 @@ export default function Movimientos({ usuario }) {
         const clave = `${movimiento.clienteUsuario}-${movimiento.id}`
         const claseEstado = claseEstadoSolicitud(movimiento.estado)
         const fecha = movimiento.creadaEn ? new Date(movimiento.creadaEn).toLocaleDateString('es-NI', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Fecha sin dato'
-        const destinosVisibles = movimiento.destinos.slice(0, 2).map((destino, indice) => {
-          const tipoRecarga = destino.tipoRecarga ?? destino.rechargeType
-          const niveles = destino.nivelesPase ?? destino.passLevels ?? []
-          const esSolicitudQr = destino.accountType === 'qr' || destino.tipoCuenta === 'qr' || destino.idJugador?.toLocaleLowerCase() === 'solicitud de qr'
-          const detalle = tipoRecarga === 'pase'
-            ? `Pase · Niveles ${niveles.join(', ') || 'seleccionados'}`
-            : movimiento.juego === 'Free Fire'
-              ? 'Diamantes'
-              : movimiento.juego === 'Roblox'
-                ? esSolicitudQr ? 'Solicitud de QR' : 'Cuenta de Roblox'
-                : 'ID de jugador'
-          return {
-            clave: `${destino.idJugador || destino.usuarioRoblox || indice}-${indice}`,
-            identificador: destino.idJugador || destino.usuarioRoblox || 'Sin identificador',
-            detalle,
-            indice,
-          }
-        })
         const referencia = String(movimiento.id || 'sin referencia').slice(-8).toLocaleUpperCase()
         return <article className={`request-card movement-card ${esAdmin ? '' : 'is-client'}`} key={clave}>
           <header className="request-card-head"><span className="request-card-icon tono-icono-ambar"><History size={20} /></span><div className="request-card-client"><h2>{esAdmin ? movimiento.clienteNombre : movimiento.juego}</h2><p>{esAdmin ? `@${movimiento.clienteUsuario}` : `${movimiento.destinos.length} ${movimiento.destinos.length === 1 ? 'dato' : 'datos'} · ${fecha}`}</p></div>{esAdmin && <span className={`request-status ${claseEstado}`}><i />{movimiento.estado}</span>}</header>
           {esAdmin ? <div className="request-card-data"><div><span>Juego</span><strong>{movimiento.juego}</strong></div><div><span>IDs de jugador</span><strong>{movimiento.destinos.length || 'Sin IDs'}</strong></div><div><span>Total en córdobas</span><strong>{formatoCordobas.format(movimiento.montoCordobas)}</strong></div><div><span>Equivalente en dólares</span><strong>{formatoDolares.format(movimiento.montoDolares)}</strong></div><div><span>Método de pago</span><strong>{movimiento.metodoPago || 'No indicado'}</strong></div><div><span>Fecha recibida</span><strong>{fecha}</strong></div></div> : <>
             <div className="client-movement-summary"><span className={`client-dashboard-status ${claseEstado}`}><i />{movimiento.estado}</span><span className="client-movement-payment">{movimiento.metodoPago || 'Sin método'} · {movimiento.destinos.length} {movimiento.destinos.length === 1 ? 'dato' : 'datos'}</span><strong>{formatoCordobas.format(movimiento.montoCordobas)}</strong></div>
-            <div className="client-movement-destinations" aria-label="Destinos de la solicitud">
-              {destinosVisibles.map((destino) => <div key={destino.clave}><span>{destino.indice === 0 ? 'Destino 1' : 'Destino 2'}</span><strong>{destino.identificador}</strong><small>{destino.detalle}</small></div>)}
-              {movimiento.destinos.length > destinosVisibles.length && <p>+ {movimiento.destinos.length - destinosVisibles.length} {movimiento.destinos.length - destinosVisibles.length === 1 ? 'destino más' : 'destinos más'}</p>}
-            </div>
             <p className="client-movement-reference"><span>Referencia</span><strong>#{referencia}</strong></p>
           </>}
           <button className="request-details-button" type="button" onClick={() => setSolicitudSeleccionada(movimiento)}>{esAdmin ? 'Ver IDs y detalles' : 'Ver detalles'}</button>

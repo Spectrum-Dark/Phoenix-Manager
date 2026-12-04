@@ -2334,6 +2334,19 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 .testing-state-row select{flex:1;font-size:12px}
 .testing-remove,.testing-clear{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;border:1px solid #3d302f;border-radius:6px;color:#e1aaa3;background:#251b1a;cursor:pointer}
 .testing-clear{margin-top:13px;padding:0 12px;font-size:11px}
+.testing-original-date{display:flex;align-items:center;gap:6px;margin:-4px 0 11px;color:#969b92;font-size:11px}
+.testing-original-destinations{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.testing-original-destinations li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:8px 9px;border:1px solid #2a2d29;border-radius:6px;background:#111311}
+.testing-original-destinations li span{overflow:hidden;color:#e1e4dd;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.testing-original-destinations li small{flex:0 0 auto;color:#aeb3aa;font-size:10px}
+.testing-original-payment{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #2a2d29;color:#aeb3aa;font-size:10px}
+.testing-original-payment small{color:#858a82}
+.testing-preview-state-note,.testing-preview-dialog-note{margin:9px 0 0;padding:8px 9px;border:1px solid #3d4938;border-radius:6px;color:#bdd7bc;background:#1a2119;font-size:10px;line-height:1.45}
+.testing-case-actions{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:10px;margin-top:11px;padding-top:10px;border-top:1px solid #2a2d29}
+.testing-case-actions>.button{min-height:40px;padding-inline:11px;white-space:nowrap}
+.testing-case-actions .testing-state-label{min-width:0;margin:0;font-size:10px}
+.testing-case-actions .testing-state-label select{width:100%;min-width:0;min-height:40px;padding:0 9px;border:1px solid #363a34;border-radius:6px;color:#e6e8e3;background:#111311;font:inherit;font-size:11px}
+.testing-case-actions select:focus-visible{outline:2px solid #75e29b;outline-offset:2px}
 .testing-page .requests-empty{margin-top:3px}
 .support-heading h1{max-width:720px}
 .support-steps{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
@@ -2370,3 +2383,59 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 .app-bottom-nav-popup-link[aria-current="page"] svg{color:var(--app-accent)}
 @media(max-width:760px){.app-bottom-nav-items{justify-content:stretch;overflow:visible}.app-bottom-nav-link{flex:1 1 0}.app-bottom-nav-more{flex:1 1 0;max-width:none}.app-bottom-nav-popup{right:0}}
 @media(prefers-reduced-motion:reduce){.app-bottom-nav-popup-link{transition:none}}
+
+/* Solicitudes: selecciones visibles y pago entendido antes de enviar. */
+.client-request-games,.client-request-payments{min-width:0;margin:0;padding:0;border:0}
+.client-request-games legend,.client-request-payments legend{margin-bottom:9px;color:var(--app-ink);font:500 12px/1.35 var(--app-font)}
+.client-request-games>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.client-request-games>div>label,.client-request-payments>div>label{display:flex;align-items:center;gap:9px;min-width:0;min-height:52px;padding:10px;border:1px solid var(--app-border-subtle);border-radius:7px;background:var(--app-surface-input);cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.client-request-games>div>label:hover,.client-request-payments>div>label:hover{border-color:var(--app-border);background:#1b1c1a}
+.client-request-games>div>label.is-selected,.client-request-payments>div>label.is-selected{border-color:#4b6650;background:#1c211d}
+.client-request-games input,.client-request-payments input{flex:0 0 17px;width:17px!important;height:17px;min-height:17px!important;margin:0;padding:0!important;accent-color:var(--app-accent)}
+.client-request-games label>span,.client-request-payments label>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.client-request-games label strong,.client-request-payments label strong{color:var(--app-ink);font:500 12px/1.3 var(--app-font)}
+.client-request-games label small,.client-request-payments label small{color:var(--app-muted);font:400 10px/1.35 var(--app-font);overflow-wrap:anywhere}
+.client-request-add-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.client-request-add-grid .client-request-pass-types,.client-request-add-grid .client-request-levels,.client-request-add-grid .client-request-phone,.client-request-add-grid .client-request-qr-info{grid-column:1/-1}
+.client-request-qr-info{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--app-border-subtle);border-radius:7px;background:#171917}
+.client-request-qr-info strong{color:var(--app-ink);font-size:12px;font-weight:500}
+.client-request-qr-info span,.client-request-payment-holder{margin:0;color:var(--app-muted);font-size:11px;line-height:1.45}
+.client-request-payments>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.client-request-payments>div>label{min-height:64px;align-items:flex-start}
+.client-request-payment-holder{margin-top:10px}
+.client-request-payment-holder strong{color:var(--app-ink);font-weight:500}
+.client-payment-account{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;padding:14px;border:1px solid #385b40;border-radius:8px;background:linear-gradient(145deg,#1c2b20,#19211b)}
+.client-request-payments>.client-payment-account{grid-template-columns:minmax(0,1fr)}
+.client-payment-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}
+.client-payment-detail>span,.client-request-copy-account>span,.client-request-copy-account>small{grid-column:1/-1;color:#c5d3c5;font:400 12px/1.4 var(--app-font)}
+.client-payment-detail>.client-payment-holder{color:#f2f3f0;font:500 16px/1.4 var(--app-font);letter-spacing:0;overflow-wrap:anywhere}
+.client-request-copy-account{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:4px 8px;width:100%;min-width:0;box-sizing:border-box;padding:0;border:0}
+.client-payment-account .client-request-copy-account>strong{grid-column:1;color:#f2f3f0;font:600 19px/1.3 var(--app-mono);letter-spacing:.02em;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.client-request-copy-icon{position:static;grid-column:2;grid-row:3;display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:1px solid #48634c;border-radius:7px;color:#d7e8d9;background:#24352a;cursor:pointer}
+.client-request-copy-icon svg{width:16px;height:16px}
+.client-request-copy-icon:hover{border-color:#5d8464;background:#2a4030}
+.client-request-copy-account>button:focus-visible,.client-request-payments input:focus-visible,.client-request-games input:focus-visible{outline:2px solid var(--app-accent);outline-offset:2px}
+@media(max-width:760px){.client-request-games>div{grid-template-columns:1fr}.client-request-add-grid{grid-template-columns:minmax(0,1fr)}.client-request-payments>div{grid-template-columns:1fr}.client-request-payments>div>label{min-height:52px}.client-request-games>div>label,.client-request-payments>div>label{min-height:52px;padding:11px}}
+@media(prefers-reduced-motion:reduce){.client-request-games>div>label,.client-request-payments>div>label{transition:none}}
+
+/* Solicitud Roblox: QR compacto y pago alineado con las opciones de juego. */
+.client-request-payments>div>label{align-items:center}
+.client-request-qr-info{gap:13px;padding:15px;border-color:#35513b;background:linear-gradient(145deg,#1b241d,#171a18)}
+.request-qr-card-header{display:flex;align-items:center;gap:10px}
+.request-qr-icon{display:grid;flex:0 0 36px;place-items:center;width:36px;height:36px;border:1px solid #42664a;border-radius:9px;color:#7be09a;background:#1d3022}
+.request-qr-card-header>div{display:grid;gap:3px;min-width:0}
+.client-request-qr-info .request-qr-card-header h3{margin:0;color:var(--app-ink);font:600 13px/1.3 var(--app-font)}
+.request-qr-card-header p{margin:0;color:var(--app-muted);font:400 11px/1.35 var(--app-font)}
+.request-qr-phone-line{display:flex;align-items:center;gap:7px;min-height:36px;padding:7px 10px;border:1px solid #2d3930;border-radius:6px;color:#c6d5c9;background:#172019}
+.request-qr-phone-line svg{flex:0 0 auto;color:#83d99a}
+.request-qr-phone-line span,.request-qr-phone-line small{color:#c6d5c9;font:400 11px/1.35 var(--app-font)}
+.request-qr-phone-line strong{margin-left:auto;color:#f0f4ef;font:500 12px/1.3 var(--app-mono)}
+.request-qr-add-phone{margin-left:auto;padding:4px 8px;border:1px solid #47684d;border-radius:5px;color:#dff8e5;background:#203025;font:500 11px/1.3 var(--app-font);cursor:pointer}
+.request-qr-add-phone:hover{background:#29402e}
+.request-qr-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(190px,.7fr);align-items:start;gap:12px}
+.request-qr-fields .game-field{min-width:0;margin:0}
+.request-qr-fields .game-field>input{min-height:42px;padding-inline:11px;font-size:13px}
+.request-qr-amount-row{display:flex;align-items:center;gap:8px;min-width:0}
+.request-qr-fields .request-qr-amount-row input{flex:1;min-width:0;min-height:42px;padding-inline:10px;font-size:13px}
+.request-qr-amount-row .request-qr-usd-equivalent{flex:0 0 auto;min-width:64px;color:#9fe2b1;font:500 11px/1.2 var(--app-mono);text-align:left;white-space:nowrap}
+@media(max-width:560px){.request-qr-fields{grid-template-columns:minmax(0,1fr)}.request-qr-phone-line{flex-wrap:wrap}.request-qr-phone-line strong{margin-left:auto}}

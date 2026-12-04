@@ -1,4 +1,4 @@
-import { get, onValue, push, ref, update } from 'firebase/database'
+import { onValue, push, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
 import { crearClaveCache, invalidarCache, observarArregloConCache } from './cacheLocal.js'
 import { obtenerSolicitudesDeCliente } from './solicitudes.js'
@@ -42,78 +42,6 @@ export function observarClientesTesting(alCambiar, alFallar) {
   const detenerPerfiles = onValue(ref(base, 'Auth/register/users'), (snapshot) => { perfiles = snapshot.val() || {}; publicar() }, alFallar)
   const detenerAsignados = onValue(ref(base, 'App/Testing/Users'), (snapshot) => { asignados = snapshot.val() || {}; publicar() }, alFallar)
   return () => { detenerPerfiles(); detenerAsignados() }
-}
-
-// Incorpora un cliente una sola vez al espacio aislado y lo marca fuera de producción.
-export async function incorporarClienteTesting(cliente) {
-  const base = requerirBaseDatos()
-  const usuario = String(cliente?.usuario || '').trim()
-  if (!usuario) throw new Error('Selecciona un cliente válido.')
-  const clave = crearClaveUsuario(usuario)
-  const registro = ref(base, `App/Testing/Users/${clave}`)
-  const existente = await get(registro)
-  if (existente.exists()) throw new Error('Este cliente ya está incorporado en Testing.')
-  const [cortesSnapshot, juegosSnapshot, solicitudes] = await Promise.all([
-    get(ref(base, 'App/Dashboard/Daily')),
-    get(ref(base, `App/Users/${clave}`)),
-    obtenerSolicitudesDeCliente(usuario),
-  ])
-  const fechaAsignacion = Date.now()
-  const cambios = {
-    [`Auth/register/users/${clave}/testing`]: true,
-    [`Auth/login/${clave}/testing`]: true,
-    [`Auth/testingReserved/${clave}`]: true,
-    [`App/Testing/Users/${clave}/cliente`]: { usuario, nombre: cliente.nombre || usuario, userId: cliente.userId || '', asignadoEn: fechaAsignacion },
-  }
-  // Copia el catálogo y el historial para que el usuario pruebe la app con su contexto.
-  if (juegosSnapshot.exists()) cambios[`App/Testing/Users/${clave}/Games`] = juegosSnapshot.val()
-  const solicitudesDePrueba = Object.fromEntries(solicitudes.map((solicitud) => [solicitud.id, {
-    clientId: solicitud.clienteId || cliente.userId || '',
-    name: solicitud.clienteNombre || cliente.nombre || usuario,
-    user: usuario,
-    status: solicitud.estado,
-    game: solicitud.juego,
-    createAt: solicitud.creadaEn,
-    confirmedAt: solicitud.confirmadaEn || 0,
-    paymethod: solicitud.metodoPago || '',
-    payaccount: solicitud.cuentaPago || '',
-    nio: solicitud.montoCordobas,
-    usd: solicitud.montoDolares,
-    ids: solicitud.destinos.map((destino) => ({
-      ...destino,
-      idPlayer: destino.idJugador,
-      NIO: destino.montoCordobas,
-      USD: destino.montoDolares,
-      ...(destino.tipoCuenta ? { accountType: destino.tipoCuenta } : {}),
-      ...(destino.tipoRecarga ? { rechargeType: destino.tipoRecarga } : {}),
-      ...(destino.nivelesPase ? { passLevels: destino.nivelesPase } : {}),
-      ...(destino.usuarioRoblox ? { username: destino.usuarioRoblox } : {}),
-      ...(destino.contrasenaRoblox ? { password: destino.contrasenaRoblox } : {}),
-    })),
-  }]))
-  if (Object.keys(solicitudesDePrueba).length) cambios[`App/Testing/Users/${clave}/Requests`] = solicitudesDePrueba
-  // Quita ventas anteriores del cliente de los cortes financieros históricos.
-  Object.entries(cortesSnapshot.val() || {}).forEach(([fecha, corte]) => {
-    const ventas = Object.fromEntries(Object.entries(corte.sales || {}).filter(([, venta]) => String(venta.customerUser || '').trim().toLocaleLowerCase() !== usuario.toLocaleLowerCase()))
-    if (Object.keys(ventas).length === Object.keys(corte.sales || {}).length) return
-    const filas = Object.values(ventas)
-    const costoConocido = filas.filter((venta) => venta.costConfigured)
-    cambios[`App/Dashboard/Daily/${fecha}`] = {
-      ...corte,
-      sales: ventas,
-      salesNIO: Number(filas.reduce((sum, venta) => sum + (Number(venta.saleNIO) || 0), 0).toFixed(2)),
-      costNIO: Number(costoConocido.reduce((sum, venta) => sum + (Number(venta.costNIO) || 0), 0).toFixed(2)),
-      knownProfitNIO: Number(costoConocido.reduce((sum, venta) => sum + (Number(venta.profitNIO) || 0), 0).toFixed(2)),
-      approvedCount: filas.length,
-      costPendingCount: filas.length - costoConocido.length,
-      updatedAt: Date.now(),
-    }
-  })
-  await update(ref(base), cambios)
-  invalidarCache(crearClaveCache('clientes', 'admin'))
-  invalidarCache(crearClaveCache('solicitudes', 'admin'))
-  invalidarCache(crearClaveCache('solicitudes-activos', 'admin'))
-  return usuario
 }
 
 // Actualiza el estado del perfil y del acceso en una sola escritura multipath.

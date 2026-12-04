@@ -13,7 +13,11 @@ export default function DialogoEliminarJuego({ juego, eliminando, error, alConfi
 
   const descripcion = juego?.tipoDato === 'id'
     ? `Se eliminará el ID ${juego.idJugador} de ${juego.juego}.`
-    : `Se eliminará la cuenta de Roblox @${juego?.usuarioRoblox}.`
+    : juego?.tipoDato === 'telefono'
+      ? 'Se eliminará el teléfono guardado para coordinar códigos QR de Roblox.'
+    : juego?.tipoDato === 'qr'
+      ? `Se eliminará el perfil QR con teléfono ${juego.telefonoContacto}.`
+      : `Se eliminará el perfil de cuenta Roblox.`
 
   return <dialog ref={referencia} className="delete-dialog" aria-labelledby="delete-game-title" aria-describedby="delete-game-description" onClose={alCerrar} onCancel={(evento) => { if (eliminando) evento.preventDefault() }}>
     {juego && <div className="delete-dialog-content">

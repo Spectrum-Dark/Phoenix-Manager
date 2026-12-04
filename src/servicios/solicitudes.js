@@ -1,4 +1,4 @@
-import { get, onValue, push, ref, update } from 'firebase/database'
+import { get, onValue, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
 import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
 
@@ -204,6 +204,21 @@ export async function obtenerSolicitudesDeCliente(usuario) {
   return solicitudes.filter((solicitud) => String(solicitud.clienteUsuario).trim().toLocaleLowerCase() === usuarioNormalizado)
 }
 
+// Guarda estados de previsualización solo bajo Testing; nunca modifica la solicitud original.
+export async function obtenerEstadosSolicitudTesting(cliente) {
+  const clave = crearClaveUsuario(cliente)
+  const snapshot = await get(ref(requerirBaseDatos(), `App/Testing/Users/${clave}/Preview/RequestStates`))
+  return snapshot.val() || {}
+}
+
+export function actualizarEstadoSolicitudTesting(cliente, solicitudId, estado) {
+  if (!ESTADOS_SOLICITUD.includes(estado)) throw new Error('El estado seleccionado no es válido.')
+  const clave = crearClaveUsuario(cliente)
+  return update(ref(requerirBaseDatos()), {
+    [`App/Testing/Users/${clave}/Preview/RequestStates/${solicitudId}`]: { status: estado, updatedAt: Date.now() },
+  })
+}
+
 // Observa solo las rutas del usuario conectado para su historial personal.
 export function observarSolicitudesCliente(usuario, alCambiar, alFallar, testing = false, marcadorResuelto = false) {
   const base = requerirBaseDatos()
@@ -260,34 +275,6 @@ export function observarSolicitudesCliente(usuario, alCambiar, alFallar, testing
       ]
       return () => detener.forEach((parar) => parar())
     },
-  })
-}
-
-// Añade una solicitud simulada en el mismo espacio aislado que usa el cliente de prueba.
-export function crearSolicitudTesting(cliente, juego, montoCordobas) {
-  const base = requerirBaseDatos()
-  const clave = encodeURIComponent(String(cliente || '').trim().toLowerCase()).replaceAll('.', '%2E')
-  const carpeta = { 'Free Fire': 'FreeFire', Roblox: 'Roblox', 'Blood Strike': 'BloodStrike' }[juego]
-  if (!carpeta) throw new Error('Selecciona un juego válido.')
-  const nodo = ref(base, `App/Testing/Users/${clave}/Requests`)
-  const id = push(nodo).key
-  const marca = Date.now()
-  return update(ref(base), {
-    [`App/Testing/Users/${clave}/Requests/${id}`]: {
-      clientId: '', name: cliente, user: cliente, status: 'En espera', game: juego,
-      nio: Number(montoCordobas) || 0, usd: Number(((Number(montoCordobas) || 0) / CORDOBAS_POR_DOLAR).toFixed(2)),
-      ids: [], paymethod: 'Prueba', createAt: marca,
-    },
-  }).then(() => id)
-}
-
-// Cambia cualquier estado del entorno de pruebas sin pasar por los bloqueos de producción.
-export function actualizarEstadoSolicitudTesting(cliente, solicitud, estado) {
-  if (!ESTADOS_SOLICITUD.includes(estado)) throw new Error('El estado seleccionado no es válido.')
-  const clave = encodeURIComponent(String(cliente || '').trim().toLowerCase()).replaceAll('.', '%2E')
-  return update(ref(requerirBaseDatos()), {
-    [`App/Testing/Users/${clave}/Requests/${solicitud.id}/status`]: estado,
-    ...(estado === 'Completado' ? { [`App/Testing/Users/${clave}/Requests/${solicitud.id}/confirmedAt`]: Date.now() } : {}),
   })
 }
 
