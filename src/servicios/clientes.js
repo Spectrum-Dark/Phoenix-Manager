@@ -15,7 +15,6 @@ export function observarClientes(alCambiar, alFallar) {
     clave: crearClaveCache('clientes', 'admin'),
     alCambiar,
     alFallar,
-    usarCacheInicial: false,
     observar: (publicar, fallar) => onValue(ref(base, 'Auth/register/users'), (instantanea) => {
       const datos = instantanea.val() || {}
       const clientes = Object.entries(datos)
@@ -32,16 +31,27 @@ export function observarClientesTesting(alCambiar, alFallar) {
   const base = requerirBaseDatos()
   let perfiles = {}
   let asignados = {}
-  const publicar = () => {
-    const lista = Object.entries(perfiles)
-      .filter(([clave, perfil]) => perfil?.rol === 'client' && (perfil.testing === true || asignados[clave]))
-      .map(([clave, perfil]) => ({ ...perfil, usuario: perfil.usuario || decodeURIComponent(clave.replaceAll('%2E', '.')) }))
-      .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'))
-    alCambiar(lista)
-  }
-  const detenerPerfiles = onValue(ref(base, 'Auth/register/users'), (snapshot) => { perfiles = snapshot.val() || {}; publicar() }, alFallar)
-  const detenerAsignados = onValue(ref(base, 'App/Testing/Users'), (snapshot) => { asignados = snapshot.val() || {}; publicar() }, alFallar)
-  return () => { detenerPerfiles(); detenerAsignados() }
+  let perfilesListos = false
+  let asignadosListos = false
+  return observarArregloConCache({
+    clave: crearClaveCache('clientes-testing', 'admin'),
+    alCambiar,
+    alFallar,
+    observar: (publicar, fallar) => {
+      const publicarLista = () => {
+        // Espera ambos snapshots para no reemplazar el listado completo por uno parcial.
+        if (!perfilesListos || !asignadosListos) return
+        const lista = Object.entries(perfiles)
+          .filter(([clave, perfil]) => perfil?.rol === 'client' && (perfil.testing === true || asignados[clave]))
+          .map(([clave, perfil]) => ({ ...perfil, usuario: perfil.usuario || decodeURIComponent(clave.replaceAll('%2E', '.')) }))
+          .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'))
+        publicar(lista)
+      }
+      const detenerPerfiles = onValue(ref(base, 'Auth/register/users'), (snapshot) => { perfiles = snapshot.val() || {}; perfilesListos = true; publicarLista() }, fallar)
+      const detenerAsignados = onValue(ref(base, 'App/Testing/Users'), (snapshot) => { asignados = snapshot.val() || {}; asignadosListos = true; publicarLista() }, fallar)
+      return () => { detenerPerfiles(); detenerAsignados() }
+    },
+  })
 }
 
 // Actualiza el estado del perfil y del acceso en una sola escritura multipath.
@@ -52,6 +62,13 @@ export function actualizarEstadoCliente(usuario, estado) {
   return update(ref(base), {
     [`Auth/register/users/${clave}/estado`]: estado,
     [`Auth/login/${clave}/estado`]: estado,
+  }).then((resultado) => {
+    invalidarCache(crearClaveCache('clientes', 'admin'))
+    invalidarCache(crearClaveCache('clientes-testing', 'admin'))
+    invalidarCache(crearClaveCache('solicitudes', 'admin'))
+    invalidarCache(crearClaveCache('solicitudes-activos', 'admin'))
+    invalidarCache(crearClaveCache('solicitudes', 'client', usuario))
+    return resultado
   })
 }
 
@@ -101,6 +118,11 @@ export async function eliminarCliente(usuario) {
   })
   await update(ref(base), cambios)
   invalidarCache(crearClaveCache('clientes', 'admin'))
+  invalidarCache(crearClaveCache('clientes-testing', 'admin'))
   invalidarCache(crearClaveCache('solicitudes', 'admin'))
   invalidarCache(crearClaveCache('solicitudes-activos', 'admin'))
+  invalidarCache(crearClaveCache('solicitudes', 'client', usuario))
+  invalidarCache(crearClaveCache('solicitudes-testing', 'client', usuario))
+  invalidarCache(crearClaveCache('juegos', 'client', usuario))
+  invalidarCache(crearClaveCache('juegos-testing', 'client', usuario))
 }

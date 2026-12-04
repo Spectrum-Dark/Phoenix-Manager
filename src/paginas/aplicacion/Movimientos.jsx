@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BadgeCheck, CircleX, Clock3, History, LoaderCircle, Search } from 'lucide-react'
+import { BadgeCheck, CircleX, Clock3, Eye, History, LoaderCircle, Search } from 'lucide-react'
 import ControlesPaginacion from '../../componentes/aplicacion/ControlesPaginacion.jsx'
 import DialogoSolicitud from '../../componentes/aplicacion/DialogoSolicitud.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
@@ -9,7 +9,6 @@ const TAMANO_PAGINA = 10
 const ESTADOS_MOVIMIENTO_CLIENTE = ['Todos', 'En espera', 'Procesando', 'Completado', 'Rechazada']
 const ESTADOS_MOVIMIENTO_ADMIN = ESTADOS_MOVIMIENTO_CLIENTE
 const formatoCordobas = new Intl.NumberFormat('es-NI', { style: 'currency', currency: 'NIO' })
-const formatoDolares = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
 // Consulta los cuatro estados de solicitud para clientes y administradores.
 export default function Movimientos({ usuario }) {
@@ -30,7 +29,7 @@ export default function Movimientos({ usuario }) {
     try {
       const observar = usuario.rol === 'admin'
         ? observarSolicitudesClientesActivos
-        : (alCambiar, alFallar) => observarSolicitudesCliente(usuario.usuario, alCambiar, alFallar, usuario.testing)
+        : (alCambiar, alFallar) => observarSolicitudesCliente(usuario.usuario, alCambiar, alFallar, usuario.testing, true)
       detener = observar((lista) => {
         if (!activa) return
         setSolicitudes(lista)
@@ -98,11 +97,11 @@ export default function Movimientos({ usuario }) {
         const referencia = String(movimiento.id || 'sin referencia').slice(-8).toLocaleUpperCase()
         return <article className={`request-card movement-card ${esAdmin ? '' : 'is-client'}`} key={clave}>
           <header className="request-card-head"><span className="request-card-icon tono-icono-ambar"><History size={20} /></span><div className="request-card-client"><h2>{esAdmin ? movimiento.clienteNombre : movimiento.juego}</h2><p>{esAdmin ? `@${movimiento.clienteUsuario}` : `${movimiento.destinos.length} ${movimiento.destinos.length === 1 ? 'dato' : 'datos'} · ${fecha}`}</p></div>{esAdmin && <span className={`request-status ${claseEstado}`}><i />{movimiento.estado}</span>}</header>
-          {esAdmin ? <div className="request-card-data"><div><span>Juego</span><strong>{movimiento.juego}</strong></div><div><span>IDs de jugador</span><strong>{movimiento.destinos.length || 'Sin IDs'}</strong></div><div><span>Total en córdobas</span><strong>{formatoCordobas.format(movimiento.montoCordobas)}</strong></div><div><span>Equivalente en dólares</span><strong>{formatoDolares.format(movimiento.montoDolares)}</strong></div><div><span>Método de pago</span><strong>{movimiento.metodoPago || 'No indicado'}</strong></div><div><span>Fecha recibida</span><strong>{fecha}</strong></div></div> : <>
+          {esAdmin ? <div className="movement-card-summary"><span>{movimiento.juego} · {movimiento.destinos.length} {movimiento.destinos.length === 1 ? 'dato' : 'datos'}</span><strong>{formatoCordobas.format(movimiento.montoCordobas)}</strong></div> : <>
             <div className="client-movement-summary"><span className={`client-dashboard-status ${claseEstado}`}><i />{movimiento.estado}</span><span className="client-movement-payment">{movimiento.metodoPago || 'Sin método'} · {movimiento.destinos.length} {movimiento.destinos.length === 1 ? 'dato' : 'datos'}</span><strong>{formatoCordobas.format(movimiento.montoCordobas)}</strong></div>
             <p className="client-movement-reference"><span>Referencia</span><strong>#{referencia}</strong></p>
           </>}
-          <button className="request-details-button" type="button" onClick={() => setSolicitudSeleccionada(movimiento)}>{esAdmin ? 'Ver IDs y detalles' : 'Ver detalles'}</button>
+          <button className="request-details-button movement-details-button" type="button" aria-label={`Ver detalles de ${esAdmin ? `la solicitud de ${movimiento.clienteNombre}` : `tu solicitud de ${movimiento.juego}`}`} title="Ver detalles" onClick={() => setSolicitudSeleccionada(movimiento)}><Eye size={17} aria-hidden="true" /></button>
         </article>
       })}
     </div> : <div className="requests-empty"><History size={25} /><strong>{error ? 'No se pudo cargar el historial' : movimientos.length ? 'No hay movimientos en este filtro' : esAdmin ? 'El historial está vacío' : 'Aún no tienes movimientos'}</strong><p>{movimientos.length ? 'Prueba otra búsqueda o selecciona otro estado.' : esAdmin ? 'Todas las solicitudes activas e históricas aparecerán aquí.' : 'Las solicitudes que envíes aparecerán aquí con su estado y detalles.'}</p></div>}

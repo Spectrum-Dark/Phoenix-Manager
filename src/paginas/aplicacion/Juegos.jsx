@@ -43,7 +43,7 @@ export default function Juegos({ usuario }) {
         if (!activa) return
         setError('No se pudieron cargar tus juegos. Revisa la conexión y los permisos de Realtime Database.')
         setCargando(false)
-      }, usuario.rol, usuario.testing)
+      }, usuario.rol, usuario.testing, true)
     } catch {
       queueMicrotask(() => {
         if (!activa) return

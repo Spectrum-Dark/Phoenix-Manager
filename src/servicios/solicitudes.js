@@ -1,6 +1,6 @@
 import { get, onValue, ref, update } from 'firebase/database'
 import { requerirBaseDatos } from '../firebase/config.js'
-import { crearClaveCache, observarArregloConCache } from './cacheLocal.js'
+import { crearClaveCache, invalidarCache, observarArregloConCache } from './cacheLocal.js'
 
 // Estados y conversión compartidos por la vista administrativa.
 export const ESTADOS_SOLICITUD = ['En espera', 'Procesando', 'Completado', 'Rechazada']
@@ -143,7 +143,6 @@ function observarSolicitudesAdmin(alCambiar, alFallar, soloClientesActivos = fal
     clave: crearClaveCache(soloClientesActivos ? 'solicitudes-activos' : 'solicitudes', 'admin'),
     alCambiar,
     alFallar,
-    usarCacheInicial: false,
     alLeerCache: (solicitudes) => solicitudes.map((solicitud) => ({ ...solicitud, estado: normalizarEstadoSolicitud(solicitud.estado) })),
     observar: (publicar, fallar) => {
       const recibidos = new Set()
@@ -291,5 +290,10 @@ export function actualizarEstadoSolicitud(solicitud, estado) {
       ...(marcaConfirmacion ? [[`${ruta}/confirmedAt`, marcaConfirmacion]] : []),
     ]
   }))
-  return update(ref(requerirBaseDatos()), cambios)
+  return update(ref(requerirBaseDatos()), cambios).then((resultado) => {
+    invalidarCache(crearClaveCache('solicitudes', 'admin'))
+    invalidarCache(crearClaveCache('solicitudes-activos', 'admin'))
+    invalidarCache(crearClaveCache('solicitudes', 'client', solicitud.clienteUsuario))
+    return resultado
+  })
 }

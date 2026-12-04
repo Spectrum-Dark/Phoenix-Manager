@@ -31,7 +31,7 @@ export default function DashboardCliente({ usuario }) {
         if (!activa) return
         setError('No se pudo cargar tu actividad. Revisa la conexión con Realtime Database.')
         setCargando(false)
-      }, usuario.testing)
+      }, usuario.testing, true)
     } catch {
       queueMicrotask(() => {
         if (!activa) return

@@ -69,6 +69,7 @@ export default function SolicitudCliente({ usuario }) {
         },
         usuario.rol,
         usuario.testing,
+        true,
       );
     } catch {
       queueMicrotask(() => {

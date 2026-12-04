@@ -1,12 +1,33 @@
 const PREFIJO_CACHE = 'phoenix-manager-cache:v1:'
-const VERSION_CACHE = 1
+const VERSION_CACHE = 2
+
+// Retira caches antiguos que podían incluir teléfonos de contacto.
+function limpiarCachesObsoletas() {
+  try {
+    if (typeof window === 'undefined') return
+    for (let indice = window.localStorage.length - 1; indice >= 0; indice -= 1) {
+      const clave = window.localStorage.key(indice)
+      if (!clave?.startsWith(PREFIJO_CACHE)) continue
+      try {
+        const registro = JSON.parse(window.localStorage.getItem(clave) || 'null')
+        if (registro?.version !== VERSION_CACHE) window.localStorage.removeItem(clave)
+      } catch {
+        window.localStorage.removeItem(clave)
+      }
+    }
+  } catch {
+    // La aplicación sigue funcionando si el navegador bloquea localStorage.
+  }
+}
+
+limpiarCachesObsoletas()
 
 // Evita guardar secretos del formulario de juegos o cuentas de pago en almacenamiento persistente.
 function quitarDatosSensibles(valor) {
   if (Array.isArray(valor)) return valor.map(quitarDatosSensibles)
   if (!valor || typeof valor !== 'object') return valor
   return Object.fromEntries(Object.entries(valor)
-    .filter(([clave]) => !/(password|contrasena|payaccount|cuentapago|hash)/i.test(clave))
+    .filter(([clave]) => !/(password|contrasena|payaccount|cuentapago|hash|phone|telefono)/i.test(clave))
     .map(([clave, dato]) => [clave, quitarDatosSensibles(dato)]))
 }
 

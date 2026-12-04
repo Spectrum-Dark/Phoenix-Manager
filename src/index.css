@@ -2440,6 +2440,33 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 .request-qr-amount-row .request-qr-usd-equivalent{flex:0 0 auto;min-width:64px;color:#9fe2b1;font:500 11px/1.2 var(--app-mono);text-align:left;white-space:nowrap}
 @media(max-width:560px){.request-qr-fields{grid-template-columns:minmax(0,1fr)}.request-qr-phone-line{flex-wrap:wrap}.request-qr-phone-line strong{margin-left:auto}}
 
+/* Movimientos: información clave visible y detalles disponibles al abrir. */
+.movement-card-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-block:1px solid var(--app-border-subtle)}
+.movement-card-summary>span{min-width:0;color:var(--app-muted);font:400 11px/1.4 var(--app-mono);overflow-wrap:anywhere}
+.movement-card-summary>strong{flex:0 0 auto;color:var(--app-ink);font:500 15px/1.2 var(--app-font);font-variant-numeric:tabular-nums}
+.movement-card .movement-details-button{align-self:flex-end;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:1px solid var(--app-border);border-radius:6px;color:var(--app-ink);background:var(--app-surface-raised);font:500 12px/1 var(--app-font)}
+.movement-card .movement-details-button:hover{border-color:#526858;background:#25342a}
+@media(max-width:760px){.movement-card .movement-details-button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0}}
+@media(max-width:760px){
+  .testing-page .requests-pagination{width:100%;align-items:stretch;flex-direction:column;gap:12px;padding-top:14px}
+  .testing-page .requests-pagination>p{font-size:12px;line-height:1.5}
+  .testing-page .requests-pagination>div{display:grid;width:100%;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+  .testing-page .requests-pagination>div>span{text-align:center;white-space:nowrap}
+  .testing-page .requests-pagination button{width:44px;height:44px;min-width:44px;min-height:44px}
+}
+
+/* En escritorio, tarjetas de movimientos con jerarquía y acciones alineadas. */
+@media(min-width:761px){
+  .movement-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));align-items:start;gap:16px}
+  .movement-card{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head head" "summary action";align-items:center;gap:13px 16px;padding:18px 20px}
+  .movement-card .request-card-head{grid-area:head;padding-bottom:12px;border-bottom:1px solid var(--app-border-subtle)}
+  .movement-card:not(.is-client) .movement-card-summary{grid-area:summary;margin:0;padding:10px 12px;border:1px solid var(--app-border-subtle);border-radius:7px;background:var(--app-surface-raised)}
+  .movement-card .movement-details-button{grid-area:action;align-self:center}
+  .movement-card.is-client{grid-template-areas:"head head" "summary summary" "reference action"}
+  .movement-card.is-client .client-movement-summary{grid-area:summary;margin:0}
+  .movement-card.is-client .client-movement-reference{grid-area:reference;align-self:center}
+}
+
 /* Dashboard móvil: separa el resumen de rango y centra los controles de ventas. */
 @media(max-width:760px){
   .finance-dashboard .requests-pagination{width:100%;align-items:stretch;flex-direction:column;gap:12px;padding-top:14px}
@@ -2471,3 +2498,48 @@ html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   .finance-sales-row .finance-sale-view-button span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   .finance-sale-detail-grid{grid-template-columns:minmax(0,1fr);gap:10px;padding:13px}
 }
+
+/* Las cards de movimientos mantienen el resumen y el ojo en una sola fila móvil. */
+@media(max-width:760px){
+  .movement-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"head head" "summary action";align-items:center;gap:11px 12px;padding:14px}
+  .movement-card .request-card-head{grid-area:head;padding-bottom:11px;border-bottom:1px solid var(--app-border-subtle)}
+  .movement-card:not(.is-client) .movement-card-summary{grid-area:summary;margin:0;padding:10px 11px;border:1px solid var(--app-border-subtle);border-radius:7px;background:var(--app-surface-raised)}
+  .movement-card .movement-details-button{grid-area:action;align-self:center;justify-self:end}
+  .movement-card.is-client{grid-template-areas:"head head" "summary summary" "reference action"}
+  .movement-card.is-client .client-movement-summary{grid-area:summary;margin:0}
+  .movement-card.is-client .client-movement-reference{grid-area:reference;align-self:center}
+}
+
+/* Navegación lateral de escritorio; el dock inferior permanece para pantallas estrechas. */
+.app-sidebar{display:none}
+@media(min-width:900px){
+  html{scroll-padding-bottom:0}
+  .app-shell{padding-bottom:0}
+  .app-main{margin-left:252px}
+  .app-header{display:none}
+  .app-bottom-nav{display:none}
+  .app-sidebar{position:fixed;z-index:30;inset:0 auto 0 0;display:flex;width:252px;flex-direction:column;padding:22px 14px 16px;border-right:1px solid var(--app-border-subtle);background:#141514}
+  .app-sidebar-brand{display:flex;align-items:center;min-height:52px;padding:0 9px 17px;border-bottom:1px solid var(--app-border-subtle);color:inherit;text-decoration:none}
+  .app-sidebar-brand .brand{gap:10px}
+  .app-sidebar-brand .brand>span:last-child{font-size:15px}
+  .app-sidebar-section-label{margin:23px 10px 8px;color:#858a82;font:500 10px/1.4 var(--app-mono);letter-spacing:.08em}
+  .app-sidebar-links{display:grid;align-content:start;gap:4px}
+  .app-sidebar-link{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:45px;padding:0 12px;border-radius:7px;color:var(--app-muted);font:400 13px/1.3 var(--app-font);text-decoration:none;transition:color .15s ease,background-color .15s ease}
+  .app-sidebar-link:hover{color:var(--app-ink);background:#20221f}
+  .app-sidebar-link.is-active{color:#dff8e5;background:#1d3023;font-weight:500}
+  .app-sidebar-link.is-active::before{position:absolute;inset-block:9px;inset-inline-start:0;width:3px;border-radius:0 3px 3px 0;background:var(--app-accent);content:""}
+  .app-sidebar-link.is-active svg{color:var(--app-accent)}
+  .app-sidebar-link:focus-visible{outline:2px solid #a8e9b8;outline-offset:2px}
+  .app-sidebar-user{display:flex;align-items:center;gap:6px;margin-top:auto;padding:12px 5px 3px;border-top:1px solid var(--app-border-subtle)}
+  .app-sidebar-profile{display:flex;flex:1;align-items:center;gap:9px;min-width:0;padding:5px;border-radius:7px;color:inherit;text-decoration:none}
+  .app-sidebar-profile:hover,.app-sidebar-profile[aria-current="page"]{background:var(--app-surface-raised)}
+  .app-sidebar-avatar{display:grid;flex:0 0 34px;place-items:center;width:34px;height:34px;border:1px solid var(--app-border);border-radius:7px;color:#d6f5df;background:var(--app-surface-raised);font:500 10px/1 var(--app-mono)}
+  .app-sidebar-user-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:4px}
+  .app-sidebar-user-copy strong,.app-sidebar-user-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app-sidebar-user-copy strong{color:var(--app-ink);font:500 12px/1.3 var(--app-font)}
+  .app-sidebar-user-copy small{color:var(--app-muted);font:400 10px/1.3 var(--app-font)}
+  .app-sidebar-logout{display:grid;flex:0 0 44px;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:7px;color:var(--app-muted);background:transparent;cursor:pointer}
+  .app-sidebar-logout:hover{border-color:#684748;color:#ffbac3;background:#2b1c1d}
+  .app-sidebar-logout:focus-visible,.app-sidebar-profile:focus-visible{outline:2px solid #a8e9b8;outline-offset:2px}
+}
+@media(prefers-reduced-motion:reduce){.app-sidebar-link{transition:none}}
