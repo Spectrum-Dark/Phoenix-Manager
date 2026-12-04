@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChartNoAxesCombined, CircleDollarSign, ClipboardCheck, LayoutDashboard, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, ChartNoAxesCombined, CircleDollarSign, ClipboardCheck, Eye, LayoutDashboard, Wallet, X } from 'lucide-react'
 import ControlesPaginacion from '../../componentes/aplicacion/ControlesPaginacion.jsx'
 import RotuloModulo from '../../componentes/aplicacion/RotuloModulo.jsx'
 import { formatoCordobas } from '../../servicios/formatoMoneda.js'
+import { crearClaveCache, leerArregloCache } from '../../servicios/cacheLocal.js'
 import {
   calcularCorteFinancieroDiario,
   fechaFinancieraManagua,
@@ -25,19 +26,27 @@ const formatoTipoCambio = new Intl.NumberFormat('es-NI', { minimumFractionDigits
 const FECHA_TIPO_CAMBIO = new Intl.DateTimeFormat('es-NI', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Managua',
 })
+const CLAVE_CACHE_SOLICITUDES_ADMIN = crearClaveCache('solicitudes', 'admin')
 
 // Resume las operaciones completadas de hoy y persiste un corte separado por fecha.
 export default function Dashboard() {
+  const [solicitudesIniciales] = useState(() => leerArregloCache(CLAVE_CACHE_SOLICITUDES_ADMIN))
   const [tasa, setTasa] = useState(() => leerTipoCambioCacheado() || {
     rate: TASA_DOLAR_INICIAL,
     source: 'Tasa de respaldo',
     stale: true,
   })
-  const [solicitudes, setSolicitudes] = useState([])
-  const [cargando, setCargando] = useState(true)
+  const [solicitudes, setSolicitudes] = useState(solicitudesIniciales)
+  const [cargando, setCargando] = useState(!solicitudesIniciales)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [paginaDetalle, setPaginaDetalle] = useState(1)
+  const [ventaDetalle, setVentaDetalle] = useState(null)
+  const dialogoVenta = useRef(null)
+
+  useEffect(() => {
+    if (ventaDetalle && dialogoVenta.current && !dialogoVenta.current.open) dialogoVenta.current.showModal()
+  }, [ventaDetalle])
 
   // Muestra el arreglo cacheado al instante y actualiza la tasa y los cortes detrás de la vista.
   useEffect(() => {
@@ -168,11 +177,23 @@ export default function Dashboard() {
     <section className="panel-card finance-sales-panel" aria-labelledby="finance-sales-title">
       <header className="finance-sales-heading"><div><h2 id="finance-sales-title">Detalle de ventas</h2><p>Solo solicitudes completadas hoy. Las que siguen en proceso no cuentan como venta.</p></div><span>{ventas.length} {ventas.length === 1 ? 'movimiento' : 'movimientos'}</span></header>
       {cargando ? <p className="client-loading" role="status">Cargando ventas del día…</p> : ventas.length ? <div className="finance-table-scroll" role="region" aria-label="Ventas completadas del día" tabIndex="0">
-        <table className="finance-table"><thead><tr><th>Cliente</th><th>Juego</th><th>Hora</th><th>Venta</th><th>Costo</th><th>Ganancia</th></tr></thead><tbody>
-          {ventasPagina.map((venta) => <tr key={venta.id}><td data-label="Cliente"><strong>{venta.customerName}</strong><small>{venta.clienteEliminado ? 'Registro financiero anonimizado' : `@${venta.customerUser}`}</small></td><td data-label="Juego">{venta.game}</td><td data-label="Hora">{HORA_LOCALIZADA.format(new Date(venta.confirmedAt))}</td><td data-label="Venta">{formatoCordobas.format(venta.saleNIO)}</td><td data-label="Costo">{venta.costConfigured ? formatoCordobas.format(venta.costNIO) : <span className="finance-unconfigured">Costo pendiente</span>}</td><td data-label="Ganancia">{venta.costConfigured ? <strong className={venta.profitNIO >= 0 ? 'finance-profit' : 'finance-loss'}>{formatoCordobas.format(venta.profitNIO)}</strong> : '—'}</td></tr>)}
+        <table className="finance-table"><thead><tr><th scope="col">Cliente</th><th scope="col">Juego</th><th scope="col">Venta</th><th scope="col">Detalle</th></tr></thead><tbody>
+          {ventasPagina.map((venta) => <tr className="finance-sales-row" key={venta.id}><td className="finance-sale-client" data-label="Cliente"><strong>{venta.customerName}</strong><small>{venta.clienteEliminado ? 'Registro financiero anonimizado' : `@${venta.customerUser}`}</small></td><td className="finance-sale-game" data-label="Juego">{venta.game}</td><td className="finance-sale-amount" data-label="Venta">{formatoCordobas.format(venta.saleNIO)}</td><td className="finance-sale-action" data-label="Detalle"><button className="finance-sale-view-button" type="button" aria-label={`Ver detalles de la venta de ${venta.customerName}`} title="Ver detalles" onClick={() => setVentaDetalle(venta)}><Eye size={17} /><span>Ver</span></button></td></tr>)}
         </tbody></table>
       </div> : <div className="finance-empty"><CircleDollarSign size={24} /><strong>{error ? 'No se pudo cargar el detalle' : 'Todavía no hay ventas completadas hoy'}</strong><p>Las solicitudes se contabilizan cuando el administrador marca la recarga como completada.</p></div>}
     </section>
     {!cargando && ventas.length > 0 && <ControlesPaginacion pagina={paginaActual} totalPaginas={paginasDetalle} inicio={inicioDetalle} fin={finDetalle} total={ventas.length} entidad="ventas" alCambiar={setPaginaDetalle} />}
+
+    <dialog ref={dialogoVenta} className="request-dialog finance-sale-dialog" aria-labelledby="finance-sale-dialog-title" onClose={() => setVentaDetalle(null)}>
+      {ventaDetalle && <div className="request-dialog-content">
+        <header className="request-dialog-header"><div><RotuloModulo icono={CircleDollarSign}>DETALLE DE VENTA</RotuloModulo><h2 id="finance-sale-dialog-title">{ventaDetalle.game}</h2><p>{ventaDetalle.customerName} · {ventaDetalle.clienteEliminado ? 'Registro anonimizado' : `@${ventaDetalle.customerUser}`}</p></div><button className="request-dialog-close" type="button" aria-label="Cerrar detalles de venta" onClick={() => dialogoVenta.current?.close()}><X size={19} /></button></header>
+        <dl className="finance-sale-detail-grid">
+          <div><dt>Venta</dt><dd>{formatoCordobas.format(ventaDetalle.saleNIO)}</dd></div>
+          <div><dt>Hora</dt><dd>{HORA_LOCALIZADA.format(new Date(ventaDetalle.confirmedAt))}</dd></div>
+          <div><dt>Costo</dt><dd>{ventaDetalle.costConfigured ? formatoCordobas.format(ventaDetalle.costNIO) : 'Costo pendiente'}</dd></div>
+          <div><dt>Ganancia</dt><dd>{ventaDetalle.costConfigured ? formatoCordobas.format(ventaDetalle.profitNIO) : 'No disponible'}</dd></div>
+        </dl>
+      </div>}
+    </dialog>
   </section>
 }
