@@ -1,14 +1,30 @@
-import { NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { Ellipsis } from 'lucide-react'
 import { navegacion } from '../../datos/navegacion.js'
 
 // Navegación inferior persistente, adaptada a los módulos disponibles por rol.
 export default function NavegacionInferior({ usuario }) {
-  const opciones = navegacion.filter((item) => {
+  const location = useLocation()
+  const [masAbierto, setMasAbierto] = useState(false)
+  const disponibles = navegacion.filter((item) => {
     if (item.etiqueta === 'Clientes' && usuario.rol !== 'admin') return false
     if (item.soloAdmin && usuario.rol !== 'admin') return false
     if (item.soloCliente && usuario.rol !== 'client') return false
     return true
   })
+  const principales = ['Dashboard', 'Solicitudes', 'Juegos', 'Movimientos']
+  const opciones = disponibles.filter((item) => principales.includes(item.etiqueta))
+  const secundarias = disponibles.filter((item) => !principales.includes(item.etiqueta))
+  const activaEnMas = secundarias.some((item) => location.pathname === item.ruta || location.pathname.startsWith(`${item.ruta}/`))
+
+  useEffect(() => setMasAbierto(false), [location.pathname])
+  useEffect(() => {
+    if (!masAbierto) return undefined
+    const cerrarConEscape = (event) => { if (event.key === 'Escape') setMasAbierto(false) }
+    window.addEventListener('keydown', cerrarConEscape)
+    return () => window.removeEventListener('keydown', cerrarConEscape)
+  }, [masAbierto])
 
   return <nav className="app-bottom-nav" aria-label="Navegación principal">
     <div className="app-bottom-nav-items">
@@ -21,6 +37,33 @@ export default function NavegacionInferior({ usuario }) {
         <Icono size={20} strokeWidth={1.8} aria-hidden="true" />
         <span>{etiqueta}</span>
       </NavLink>)}
+      {secundarias.length > 0 && <div className="app-bottom-nav-more">
+        {masAbierto && <>
+          <button className="app-bottom-nav-backdrop" aria-label="Cerrar menú" onClick={() => setMasAbierto(false)} />
+          <div className="app-bottom-nav-popup" role="menu" aria-label="Más opciones">
+            {secundarias.map(({ etiqueta, ruta, icono: Icono, fin }) => <NavLink
+              to={ruta}
+              end={fin}
+              key={ruta}
+              role="menuitem"
+              className={({ isActive }) => `app-bottom-nav-popup-link ${isActive ? 'is-active' : ''}`}
+            >
+              <Icono size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>{etiqueta}</span>
+            </NavLink>)}
+          </div>
+        </>}
+        <button
+          type="button"
+          className={`app-bottom-nav-link app-bottom-nav-more-button ${activaEnMas ? 'is-active' : ''}`}
+          aria-expanded={masAbierto}
+          aria-haspopup="menu"
+          onClick={() => setMasAbierto((abierto) => !abierto)}
+        >
+          <Ellipsis size={20} strokeWidth={1.8} aria-hidden="true" />
+          <span>Más</span>
+        </button>
+      </div>}
     </div>
   </nav>
 }
